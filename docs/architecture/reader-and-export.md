@@ -63,8 +63,9 @@ storage==rawSource forbids. A `$$` inside code stays literal.
 A ` ```mermaid ` fence renders as an **inline SVG**, in Read mode, HTML export
 and PDF (vector — strictly better than math's PNGs). Rich Text Format export
 is the exception: AppKit's HTML importer drops inline SVG, so that flavor
-(`forAttributedString`) embeds Edit mode's raster as a PNG. Off unless the Mermaid
-extension is enabled and its payload installed; see ARCHITECTURE §Extensions.
+(`forAttributedString`) embeds Edit mode's raster as a PNG. On by default: the library ships in the app
+(this fork's change). Off when the Mermaid extension is turned off; see
+ARCHITECTURE §Extensions.
 
 Two passes, because `HTMLRenderer` is pure and non-isolated and so cannot reach
 the `@MainActor` renderer:

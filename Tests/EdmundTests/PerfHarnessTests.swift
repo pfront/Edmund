@@ -94,10 +94,8 @@ struct PerfHarnessTests {
     }
 
     private func loadMermaidIfAvailable() -> Bool {
-        let dir = Self.env["MD_PERF_MERMAID_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? MermaidRelease.payload.installDirectory
-        guard FileManager.default.fileExists(
-            atPath: dir.appendingPathComponent(MermaidRelease.payload.sentinelFile).path) else { return false }
+        guard let dir = Self.env["MD_PERF_MERMAID_DIR"].map({ URL(fileURLWithPath: $0) })
+            ?? MermaidRelease.bundledDirectory else { return false }
         MermaidRenderer.shared.load(dir: dir)
         MermaidRenderer.shared.isEnabled = true
         return MermaidRenderer.shared.isReady

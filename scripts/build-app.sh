@@ -1,7 +1,10 @@
 #!/bin/bash
 # Build Edmund.app — a standalone macOS application bundle.
-# Usage: ./scripts/build-app.sh [--variant sparkle|adhoc|mas]
-#   sparkle (default): App Sandbox on (Resources/Edmund-Sparkle.entitlements),
+# Usage: ./scripts/build-app.sh [--variant local|sparkle|adhoc|mas]
+#   local (default):   this fork's own build. App Sandbox on
+#                      (Resources/Edmund-Local.entitlements) and no Sparkle:
+#                      an upstream update would replace the fork.
+#   sparkle:           App Sandbox on (Resources/Edmund-Sparkle.entitlements),
 #                      signed with the bundle id. What GitHub releases ship.
 #   adhoc:             no entitlements, today's dev build. The sandbox blocks
 #                      posting CGEvents, which the ReproScript live-repro driver
@@ -16,14 +19,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VARIANT="sparkle"
+VARIANT="local"
 while [ $# -gt 0 ]; do
     case "$1" in
         --variant) VARIANT="$2"; shift 2 ;;
         *) echo "Unknown argument: $1" >&2; exit 2 ;;
     esac
 done
-case "$VARIANT" in sparkle|adhoc|mas) ;; *) echo "Unknown variant: $VARIANT" >&2; exit 2 ;; esac
+case "$VARIANT" in
+    sparkle|adhoc) WITH_SPARKLE=1 ;;
+    local|mas)     WITH_SPARKLE=0 ;;
+    *) echo "Unknown variant: $VARIANT" >&2; exit 2 ;;
+esac
 
 APP_NAME="Edmund"
 BUNDLE="build/${APP_NAME}.app"
@@ -32,7 +39,7 @@ BUNDLE="build/${APP_NAME}.app"
 EXECUTABLE="edmd"
 
 echo "Building release binary (${VARIANT})..."
-if [ "$VARIANT" = "mas" ]; then
+if [ "$WITH_SPARKLE" = 0 ]; then
     # EDMUND_MAS drops the Sparkle product from the edmd target (Package.swift).
     EDMUND_MAS=1 swift build -c release 2>&1 | tail -3
 else
@@ -45,8 +52,10 @@ fi
 # Fonts load lazily by name, so the unused ones can go. Licenses stay.
 # If Edmund ever lets the user pick a math font, keep that font here.
 prune_math_fonts() {
-    local fonts="$1/SwiftMath_SwiftMath.bundle/mathFonts.bundle"
-    [ -d "$fonts" ] || return 0
+    local fonts
+    # Swift 6.4 lays resource bundles out as Contents/Resources; older ones are flat.
+    fonts="$(find "$1/SwiftMath_SwiftMath.bundle" -type d -name mathFonts.bundle -print -quit)"
+    [ -n "$fonts" ] || return 0
     find "$fonts" -maxdepth 1 \( -name '*.otf' -o -name '*.plist' -o -name '*.py' \) \
         ! -name 'latinmodern-math.*' -delete
 }
@@ -67,11 +76,13 @@ mkdir -p "${BUNDLE}/Contents/Resources"
 cp ".build/release/${EXECUTABLE}" "${BUNDLE}/Contents/MacOS/${EXECUTABLE}"
 strip_binary "${BUNDLE}/Contents/MacOS/${EXECUTABLE}"
 cp Info.plist "${BUNDLE}/Contents/"
-if [ "$VARIANT" = "mas" ]; then
-    # No updater on the App Store: Sparkle's keys must not ship there.
+if [ "$WITH_SPARKLE" = 0 ]; then
+    # No updater in this variant: Sparkle's keys must not ship there.
     for key in SUFeedURL SUPublicEDKey SUEnableAutomaticChecks SUEnableInstallerLauncherService; do
         plutil -remove "$key" "${BUNDLE}/Contents/Info.plist"
     done
+fi
+if [ "$VARIANT" = "mas" ]; then
     # Only HTTPS and system crypto: exempt from export documentation, so App
     # Store Connect stops asking at every upload.
     plutil -insert ITSAppUsesNonExemptEncryption -bool NO "${BUNDLE}/Contents/Info.plist"
@@ -178,7 +189,7 @@ fi
 # SwiftPM links Sparkle but doesn't copy the framework (which carries the XPC
 # helpers and Autoupdate.app) into the bundle; without this the updater crashes
 # on the first check because it can't locate its helper processes.
-if [ "$VARIANT" != "mas" ]; then
+if [ "$WITH_SPARKLE" = 1 ]; then
 echo "Embedding Sparkle.framework..."
 mkdir -p "${BUNDLE}/Contents/Frameworks"
 SPARKLE_FW="$(find .build -type d -name 'Sparkle.framework' | grep -v '\.dSYM' | head -1)"
@@ -249,6 +260,10 @@ for dest in "${BUNDLE}/Contents/Resources" "${APPEX}/Contents/Resources" \
         [ -e "$bundle" ] && cp -R "$bundle" "$dest/"
     done
     prune_math_fonts "$dest"
+    # Only the app draws diagrams; the Quick Look extensions show the fence as
+    # code, so they don't need their own 1.5 MB copy of the library.
+    [ "$dest" = "${BUNDLE}/Contents/Resources" ] || \
+        find "$dest/Edmund_EdmundCore.bundle" -type d -name Mermaid -prune -exec rm -rf {} +
     # SwiftPM writes SwiftMath's bundle an Info.plist with no CFBundleIdentifier,
     # and App Store Connect rejects any bundle without one ("Missing Bundle
     # Identifier"). Bundle IDs allow only letters, digits, '-' and '.'.
@@ -276,7 +291,7 @@ echo "Code signing..."
 # sign each nested item explicitly (Sparkle deep so its own XPC helpers are
 # covered; each appex with its own entitlements) and let the non-deep app sign just
 # seal the container over the already-signed contents.
-[ "$VARIANT" != "mas" ] && codesign --force --deep --sign - "${BUNDLE}/Contents/Frameworks/Sparkle.framework"
+[ "$WITH_SPARKLE" = 1 ] && codesign --force --deep --sign - "${BUNDLE}/Contents/Frameworks/Sparkle.framework"
 codesign --force --sign - --entitlements Resources/QuickLook.entitlements \
     --identifier "com.i7t5.edmund.quicklook" "$APPEX"
 codesign --force --sign - --entitlements Resources/Thumbnail.entitlements \
@@ -288,6 +303,7 @@ codesign --force --sign - --entitlements Resources/OpenFolder.entitlements \
 # preferences migration, so it must equal the Info.plist bundle id. The ad-hoc
 # variant keeps its historical "com.i7t5.edmd" id.
 case "$VARIANT" in
+    local)   codesign --force --sign - --entitlements Resources/Edmund-Local.entitlements "$BUNDLE" ;;
     sparkle) codesign --force --sign - --entitlements Resources/Edmund-Sparkle.entitlements "$BUNDLE" ;;
     mas)     codesign --force --sign - --entitlements Resources/Edmund.entitlements "$BUNDLE" ;;
     adhoc)   codesign --force --sign - --identifier "com.i7t5.edmd" "$BUNDLE" ;;

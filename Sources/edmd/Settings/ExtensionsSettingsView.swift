@@ -290,7 +290,9 @@ private struct ExtensionDetailView: View {
                         Button("Update") { download() }
                     }
                     Button(isEnabled ? "Disable" : "Enable") { isEnabled.toggle() }
-                    Button("Uninstall") { uninstall() }
+                    if !ext.isBuiltIn {
+                        Button("Uninstall") { uninstall() }
+                    }
                 } else {
                     Button(isDownloading ? "Downloading…" : "Download") { download() }
                         .disabled(isDownloading)

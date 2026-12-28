@@ -1,62 +1,29 @@
 import Testing
 import Foundation
 import AppKit
-import CryptoKit
 @testable import EdmundCore
 
-// End-to-end Mermaid tests. Opt-in so they never run in CI or on a machine
-// without the payload; each skips (passing with no assertions) when the env
-// var is unset.
-//
-//   MERMAID_ARCHIVE=<path to beautiful-mermaid-<v>.tar.gz>
-//     Exercises installer-unpack → JSCore-load → SVG-render against a local
-//     payload, without shipping the ~500 KB artifact into the repo.
-//     Build one with scripts/build-mermaid-payload.sh.
-@Suite("Mermaid — JS integration (gated on MERMAID_ARCHIVE)")
+// End-to-end Mermaid tests against the vendored library.
+@Suite("Mermaid — JS integration")
 struct MermaidJSIntegrationTests {
 
-    private var archiveURL: URL? {
-        ProcessInfo.processInfo.environment["MERMAID_ARCHIVE"].map { URL(fileURLWithPath: $0) }
-    }
-    private func sha256(_ d: Data) -> String {
-        SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
-    }
     private var style: MermaidStyle {
         MermaidStyle(backgroundHex: "#FFFFFF", foregroundHex: "#27272A")
     }
 
-    /// Unpacks the payload into a temp dir and returns a loaded, enabled renderer.
     @MainActor
-    private func loadedRenderer(into dir: URL) async throws -> MermaidRenderer {
-        let data = try Data(contentsOf: #require(archiveURL))
-        let installer = ExtensionPayloadInstaller(payload: MermaidRelease.payload)
-        try await installer.installAtomically(archive: data, sha256: sha256(data), into: dir)
-
+    private func loadedRenderer() throws -> MermaidRenderer {
         let renderer = MermaidRenderer()
-        renderer.load(dir: dir)
+        renderer.load(dir: try #require(MermaidRelease.bundledDirectory))
         renderer.isEnabled = true
         return renderer
     }
 
-    @Test("Unpack, load, and render every supported diagram type")
+    @Test("Load and render every supported diagram type")
     @MainActor func endToEnd() async throws {
-        guard archiveURL != nil else { return }   // skipped without the local payload
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-it-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let renderer = try await loadedRenderer(into: dir)
+        let renderer = try loadedRenderer()
 
         #expect(renderer.isReady)
-
-        // The payload redistributes third-party work — beautiful-mermaid (MIT),
-        // elkjs (EPL-2.0) and entities (BSD-2) — so the license text has to
-        // travel inside the archive that lands on disk, not just live in the
-        // hosting repo. EPL-2.0 in particular requires it.
-        let fm = FileManager.default
-        #expect(fm.fileExists(atPath: dir.appendingPathComponent("beautiful-mermaid.js").path))
-        #expect(fm.fileExists(atPath: dir.appendingPathComponent("licenses/LICENSE-beautiful-mermaid").path))
-        #expect(fm.fileExists(atPath: dir.appendingPathComponent("licenses/LICENSE-elkjs").path))
-        #expect(fm.fileExists(atPath: dir.appendingPathComponent("licenses/LICENSE-entities").path))
 
         // The six types the extension's description claims.
         let diagrams: [(String, String)] = [
@@ -76,11 +43,7 @@ struct MermaidJSIntegrationTests {
 
     @Test("Rendered SVG is self-contained: no webfont import, no script, arrowheads intact")
     @MainActor func selfContained() async throws {
-        guard archiveURL != nil else { return }
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-it-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let renderer = try await loadedRenderer(into: dir)
+        let renderer = try loadedRenderer()
 
         let svg = try #require(renderer.svg(source: "graph TD\n  A[Write] --> B[Preview]", style: style))
 
@@ -106,11 +69,7 @@ struct MermaidJSIntegrationTests {
 
     @Test("Malformed diagram source returns nil rather than throwing")
     @MainActor func malformedSource() async throws {
-        guard archiveURL != nil else { return }
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-it-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let renderer = try await loadedRenderer(into: dir)
+        let renderer = try loadedRenderer()
 
         #expect(renderer.svg(source: "not a diagram at all {{{", style: style) == nil)
         #expect(renderer.svg(source: "", style: style) == nil)
@@ -123,11 +82,7 @@ struct MermaidJSIntegrationTests {
 
     @Test("Repeat renders are served from cache and stay identical")
     @MainActor func cacheHits() async throws {
-        guard archiveURL != nil else { return }
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-it-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let renderer = try await loadedRenderer(into: dir)
+        let renderer = try loadedRenderer()
 
         let source = "graph TD\n  A[One] --> B[Two]"
         let first = try #require(renderer.svg(source: source, style: style))
@@ -143,11 +98,7 @@ struct MermaidJSIntegrationTests {
 
     @Test("Every diagram type rasterises through CoreSVG to a non-blank image")
     @MainActor func coreSVGRasters() async throws {
-        guard archiveURL != nil else { return }
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-it-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let renderer = try await loadedRenderer(into: dir)
+        let renderer = try loadedRenderer()
 
         // The same six as `endToEnd`, plus the edge kinds whose arrowheads the
         // flattener has to inline (bidirectional, dotted, thick).
@@ -172,11 +123,7 @@ struct MermaidJSIntegrationTests {
 
     @Test("The library's page margin is cropped off the rendered image")
     @MainActor func cropsPageMargin() async throws {
-        guard archiveURL != nil else { return }
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-it-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let renderer = try await loadedRenderer(into: dir)
+        let renderer = try loadedRenderer()
 
         // beautiful-mermaid pads its canvas by 29-53pt depending on the diagram
         // type and the side. Both modes want to control that space themselves,
@@ -238,30 +185,5 @@ struct MermaidJSIntegrationTests {
         image.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
         NSGraphicsContext.restoreGraphicsState()
         return rep
-    }
-
-    // Exercises the pinned coordinates themselves — downloads
-    // `MermaidRelease.archiveURL`, checks it against `archiveSHA256`, installs,
-    // and renders. This is the only test that can catch a payload that was
-    // never uploaded, a moved/renamed release asset, or a hash pinned from a
-    // local build that doesn't match the hosted file. Opt-in via `MERMAID_LIVE`
-    // because it needs the network and writes to the real Application Support
-    // install directory, so it must not run in CI or on an offline machine.
-    // Mirrors `RaTeXWasmIntegrationTests.pinnedReleaseInstalls`.
-    @Test("Pinned release URL and SHA-256 install and render for real")
-    @MainActor func pinnedReleaseInstalls() async throws {
-        guard ProcessInfo.processInfo.environment["MERMAID_LIVE"] != nil else { return }
-
-        let renderer = MermaidRenderer()
-        renderer.isEnabled = true
-        await renderer.install()
-        #expect(renderer.isReady, "install failed — check the pinned URL and SHA-256")
-
-        let svg = try #require(renderer.svg(source: "graph TD\n  A[One] --> B[Two]", style: style))
-        #expect(svg.hasPrefix("<svg"))
-        // The labels prove the JS actually laid the diagram out, rather than a
-        // stub or an error string that happens to start with "<svg".
-        #expect(svg.contains("One"))
-        #expect(svg.contains("Two"))
     }
 }

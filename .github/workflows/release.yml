@@ -34,7 +34,7 @@ jobs:
           restore-keys: spm-v2-${{ runner.os }}-
 
       - name: Build app bundle
-        run: ./scripts/build-app.sh
+        run: ./scripts/build-app.sh --variant sparkle
 
       # create-dmg 8.x requires Node >= 20; pin it so the runner's default node
       # version can't break the release.

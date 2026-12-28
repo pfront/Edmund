@@ -67,6 +67,9 @@ public protocol EdmundExtension: AnyObject {
     /// Settings shows a "Download" button while false, "Enable"/"Disable"
     /// once true.
     var isInstalled: Bool { get }
+    /// Whether the payload ships inside the app. Settings then offers only
+    /// Enable/Disable, since there is nothing to download or uninstall.
+    var isBuiltIn: Bool { get }
     /// Downloads, verifies, and loads the extension's payload. Never throws
     /// to the caller — a failure just leaves `isInstalled` false so the
     /// Download button stays put (retryable), per the degrade-to-default
@@ -116,6 +119,7 @@ public protocol EdmundExtension: AnyObject {
 
 public extension EdmundExtension {
     var payloadIsConfigured: Bool { true }
+    var isBuiltIn: Bool { false }
 }
 
 /// Catalog of the app's built-in extensions. SwiftMath itself is not an

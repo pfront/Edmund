@@ -1,6 +1,5 @@
 import Testing
 import Foundation
-import CryptoKit
 @testable import EdmundCore
 
 @Suite("Mermaid — read mode and export")
@@ -72,37 +71,24 @@ struct MermaidReadModeTests {
         #expect(full.contains("<div id=\"edmund-l3\" class=\"code-block-wrap\""))
     }
 
-    // MARK: Rendered output (gated on a real payload)
+    // MARK: Rendered output
 
-    private var archiveURL: URL? {
-        ProcessInfo.processInfo.environment["MERMAID_ARCHIVE"].map { URL(fileURLWithPath: $0) }
-    }
-
+    /// Turns on `MermaidRenderer.shared` (DocumentHTML reaches it directly) and turns
+    /// it off after. Synchronous on purpose: no other main-actor test can run in
+    /// between and see the shared instance enabled.
     @MainActor
-    private func withLoadedRenderer(_ body: (URL) async throws -> Void) async throws {
-        guard let archiveURL else { return }   // skipped without the local payload
-        let data = try Data(contentsOf: archiveURL)
-        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-rm-\(UUID().uuidString)", isDirectory: true)
+    private func withLoadedRenderer(_ body: () throws -> Void) throws {
         defer {
-            try? FileManager.default.removeItem(at: dir)
             MermaidRenderer.shared.unload()
             MermaidRenderer.shared.isEnabled = false
         }
-        let installer = ExtensionPayloadInstaller(payload: MermaidRelease.payload)
-        try await installer.installAtomically(archive: data, sha256: sha, into: dir)
-
-        // DocumentHTML reaches the shared instance directly, so the test has to
-        // stand that one up rather than inject its own.
-        MermaidRenderer.shared.load(dir: dir)
         MermaidRenderer.shared.isEnabled = true
-        try await body(dir)
+        try body()
     }
 
     @Test("An installed, enabled extension inlines the diagram as SVG")
     @MainActor func rendersInlineSVG() async throws {
-        try await withLoadedRenderer { _ in
+        try withLoadedRenderer {
             let full = DocumentHTML.full(markdown: markdown, theme: .default,
                                          callouts: [:], dark: false)
 
@@ -130,7 +116,7 @@ struct MermaidReadModeTests {
 
     @Test("The diagram picks up the page palette for the target appearance")
     @MainActor func followsAppearance() async throws {
-        try await withLoadedRenderer { _ in
+        try withLoadedRenderer {
             let light = DocumentHTML.full(markdown: markdown, theme: .default,
                                           callouts: [:], dark: false)
             let dark = DocumentHTML.full(markdown: markdown, theme: .default,
@@ -147,7 +133,7 @@ struct MermaidReadModeTests {
 
     @Test("A diagram that doesn't parse falls back to the code block")
     @MainActor func malformedFallsBack() async throws {
-        try await withLoadedRenderer { _ in
+        try withLoadedRenderer {
             let bad = """
             ```mermaid
             not a diagram at all {{{

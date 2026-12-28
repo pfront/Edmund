@@ -72,13 +72,15 @@ struct ExtensionRegistryTests {
 
     // MARK: - Mermaid
 
-    @Test("Mermaid is registered and not installed before its payload is downloaded")
+    @Test("Mermaid is registered and built in, so it needs no download")
     @MainActor func mermaidListed() {
         #expect(ExtensionRegistry.all.count == 2)
         let ext = ExtensionRegistry.all.first { $0.id == "mermaid" }
         #expect(ext != nil)
         #expect(ext?.name == "Mermaid")
-        #expect(ext?.isInstalled == false)
+        #expect(ext?.isInstalled == true)
+        #expect(ext?.isBuiltIn == true)
+        #expect(AdvancedMathExtension.shared.isBuiltIn == false)
         // This one provides diagram rendering, not a math engine.
         #expect(ext?.mathRenderer == nil)
     }
@@ -139,8 +141,5 @@ struct ExtensionRegistryTests {
         #expect(ext.downloadCount == nil)
         #expect(ext.donateURL == nil)
         #expect(ext.hasUpdate == false)
-        // Tracks the release pin, so Settings can say "not available in this
-        // build yet" instead of offering a download that cannot be verified.
-        #expect(ext.payloadIsConfigured == MermaidRelease.isConfigured)
     }
 }

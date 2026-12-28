@@ -2,10 +2,10 @@ import Foundation
 
 /// "Mermaid" — renders ```` ```mermaid ```` fenced code blocks as diagrams in
 /// Edit mode, Read mode and HTML/PDF export, using `beautiful-mermaid` (MIT)
-/// run as plain JavaScript in JavaScriptCore rather than shipped in the
-/// binary. See `MermaidRelease`/`MermaidRenderer` for the download, verify,
-/// and load machinery this wraps, and `EditorTextView+MermaidRendering` for
-/// the Edit-mode overlay.
+/// run as plain JavaScript in JavaScriptCore. Built into this fork: the library
+/// ships in the app's resources, so there is nothing to download or uninstall.
+/// See `MermaidRelease`/`MermaidRenderer`, and `EditorTextView+MermaidRendering`
+/// for the Edit-mode overlay.
 @MainActor
 public final class MermaidExtension: EdmundExtension {
     public static let shared = MermaidExtension()
@@ -27,7 +27,8 @@ public final class MermaidExtension: EdmundExtension {
             + "[beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid). "
             + "Supports flowchart, state, sequence, class, ER, and XY chart diagrams.")
     public let version = "1.0.0"
-    public var isInstalled: Bool { renderer.isReady }
+    public let isBuiltIn = true
+    public var isInstalled: Bool { MermaidRelease.bundledDirectory != nil }
     /// This extension provides diagram rendering, not math.
     public var mathRenderer: MathRenderer? { nil }
 
@@ -58,7 +59,6 @@ public final class MermaidExtension: EdmundExtension {
     // No update-checking source exists yet — same "scaffold now, wire later"
     // shape as the install flow itself.
     public let hasUpdate = false
-    public var payloadIsConfigured: Bool { MermaidRelease.isConfigured }
 
     public let renderer: MermaidRenderer
 
@@ -66,21 +66,9 @@ public final class MermaidExtension: EdmundExtension {
         self.renderer = renderer
     }
 
-    /// The installer's current state, for Settings to surface a specific
-    /// reason on failure (e.g. the payload not published for this build yet).
-    public var installState: ExtensionInstallState {
-        get async { await renderer.installState }
-    }
+    /// Nothing to fetch or remove: the library ships with the app, and
+    /// `MermaidRenderer` loads it when a diagram first needs it.
+    public func download() async {}
 
-    /// Downloads/verifies/installs (if needed) and loads the library. Safe to
-    /// call repeatedly; a no-op once already loaded. Callers still need to set
-    /// `MermaidRenderer.shared.isEnabled` for rendering to actually happen
-    /// (Settings does this on enable).
-    public func download() async {
-        await renderer.install()
-    }
-
-    public func uninstall() async {
-        await renderer.uninstall()
-    }
+    public func uninstall() async {}
 }

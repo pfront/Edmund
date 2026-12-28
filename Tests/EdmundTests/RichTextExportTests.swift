@@ -1,6 +1,5 @@
 import Testing
 import AppKit
-import CryptoKit
 @testable import EdmundCore
 
 @Suite("Rich text export")
@@ -86,23 +85,14 @@ struct RichTextExportTests {
         #expect(rtfd.fileWrappers?.keys.contains { $0.hasSuffix(".png") } == true)
     }
 
-    // MARK: Mermaid (gated on a real payload, like MermaidEditModeTests)
+    // MARK: Mermaid
 
     @Test("A diagram arrives as a picture — the importer would drop its SVG")
     func mermaidPicture() async throws {
-        guard let path = ProcessInfo.processInfo.environment["MERMAID_ARCHIVE"] else { return }
-        let data = try Data(contentsOf: URL(fileURLWithPath: path))
-        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-rt-\(UUID().uuidString)", isDirectory: true)
         defer {
-            try? FileManager.default.removeItem(at: dir)
             MermaidRenderer.shared.unload()
             MermaidRenderer.shared.isEnabled = false
         }
-        try await ExtensionPayloadInstaller(payload: MermaidRelease.payload)
-            .installAtomically(archive: data, sha256: sha, into: dir)
-        MermaidRenderer.shared.load(dir: dir)
         MermaidRenderer.shared.isEnabled = true
 
         let page = html("```mermaid\ngraph TD\n  A[Write] --> B[Preview]\n```")

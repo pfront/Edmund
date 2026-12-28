@@ -1,6 +1,8 @@
 import Testing
 import Foundation
+import CryptoKit
 @testable import EdmundCore
+@testable import edmd
 
 @Suite("Mermaid — payload scaffold")
 struct MermaidPayloadTests {
@@ -23,54 +25,52 @@ struct MermaidPayloadTests {
         #expect(!MermaidSyntax.matches(language: nil))
     }
 
-    // MARK: Release pin
+    // MARK: Vendored files
 
-    @Test("The payload is pinned to a version-stamped directory and a sentinel file")
-    func payloadShape() {
-        let payload = MermaidRelease.payload
-        #expect(payload.directoryName == "Diagrams/beautiful-mermaid-\(MermaidRelease.version)")
-        #expect(payload.sentinelFile == "beautiful-mermaid.js")
-        #expect(payload.archiveURL.absoluteString.contains(MermaidRelease.version))
-        // A version-stamped install directory means a new pin installs fresh
-        // rather than merging into the previous version's files.
-        #expect(payload.installDirectory.path.hasSuffix("Edmund/Diagrams/beautiful-mermaid-\(MermaidRelease.version)"))
-    }
-
-    @Test("The pinned hash is either absent or a real lowercase SHA-256")
-    func hashPinIsHonest() {
-        // Empty is legitimate: it means the asset isn't published yet, and
-        // `isConfigured` stays false so nothing tries to download something it
-        // cannot verify. What must never happen is a malformed pin.
-        let hash = MermaidRelease.archiveSHA256
-        #expect(MermaidRelease.isConfigured == !hash.isEmpty)
-        if !hash.isEmpty {
-            #expect(hash.count == 64)
-            #expect(hash == hash.lowercased())
-            #expect(hash.allSatisfy { $0.isHexDigit })
+    @Test("The vendored script is the pinned build, with its licenses beside it")
+    func vendoredFiles() throws {
+        let dir = try #require(MermaidRelease.bundledDirectory)
+        let script = try Data(contentsOf: dir.appendingPathComponent(MermaidRelease.scriptName))
+        let hash = SHA256.hash(data: script).map { String(format: "%02x", $0) }.joined()
+        #expect(hash == MermaidRelease.scriptSHA256)
+        // EPL-2.0 (elkjs) in particular requires the text to travel along.
+        for name in ["beautiful-mermaid", "elkjs", "entities"] {
+            #expect(FileManager.default.fileExists(
+                atPath: dir.appendingPathComponent("licenses/LICENSE-\(name)").path))
         }
     }
 
-    // MARK: Renderer, before anything is installed
+    @Test("Mermaid is on until the user changes an extension's switch")
+    @MainActor func enabledByDefault() {
+        #expect(AppSettings.defaultEnabledExtensionIDs == [MermaidExtension.shared.id])
+    }
 
-    @Test("A renderer with no payload returns nil instead of crashing")
-    @MainActor func rendererNotReady() {
+    @Test("The library loads with the first diagram, not before")
+    @MainActor func loadsLazily() {
         let renderer = MermaidRenderer()
+        let style = MermaidStyle(backgroundHex: "#FFFFFF", foregroundHex: "#000000")
+        #expect(renderer.svg(source: "graph TD\n A --> B", style: style) == nil)
+        #expect(!renderer.isReady, "a disabled renderer must not load the library")
+
+        renderer.isEnabled = true
+        #expect(renderer.svg(source: "graph TD\n A --> B", style: style) != nil)
+        #expect(renderer.isReady)
+    }
+
+    // MARK: Renderer without the library
+
+    @Test("A renderer with no library returns nil instead of crashing")
+    @MainActor func rendererNotReady() {
+        let renderer = MermaidRenderer(directory: nil)
         #expect(!renderer.isReady)
 
-        // Disabled and not installed.
+        // Disabled and not available.
         #expect(renderer.svg(source: "graph TD\n A --> B", style: .init(backgroundHex: "#FFFFFF", foregroundHex: "#000000")) == nil)
 
-        // Enabled but still not installed — the caller falls back to showing
+        // Enabled but still not available — the caller falls back to showing
         // the fence as a plain code block.
         renderer.isEnabled = true
         #expect(renderer.svg(source: "graph TD\n A --> B", style: .init(backgroundHex: "#FFFFFF", foregroundHex: "#000000")) == nil)
-    }
-
-    @Test("Uninstalling before ever installing is safe")
-    @MainActor func uninstallWithoutInstall() async {
-        let renderer = MermaidRenderer()
-        await renderer.uninstall()   // must not crash
-        #expect(!renderer.isReady)
     }
 
     @Test("Style JSON carries the page palette and sets no font")

@@ -364,9 +364,16 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Key.appearanceMode) }
     }
 
+    /// On until the user changes any extension's switch. Mermaid ships with the
+    /// app, so diagrams should draw without a visit to Settings.
+    static let defaultEnabledExtensionIDs: Set<String> = ["mermaid"]
+
     /// IDs of extensions (`EdmundExtension.id`) the user has turned on.
     static var enabledExtensionIDs: Set<String> {
-        get { Set(UserDefaults.standard.stringArray(forKey: Key.enabledExtensionIDs) ?? []) }
+        get {
+            UserDefaults.standard.stringArray(forKey: Key.enabledExtensionIDs).map(Set.init)
+                ?? defaultEnabledExtensionIDs
+        }
         set { UserDefaults.standard.set(Array(newValue), forKey: Key.enabledExtensionIDs) }
     }
 
@@ -403,17 +410,10 @@ enum AppSettings {
             MathRendering.shared.alternate = nil
         }
 
-        // Same shape for Mermaid, minus the fallback: there is no built-in
-        // diagram engine to degrade to, so "disabled" simply means the fenced
-        // block stays a code block.
-        let mermaidExt = MermaidExtension.shared
-        MermaidRenderer.shared.isEnabled = isExtensionEnabled(mermaidExt.id)
-        if MermaidRenderer.shared.isEnabled {
-            Task {
-                await mermaidExt.download()
-                NotificationCenter.default.post(name: .renderEngineChanged, object: nil)
-            }
-        }
+        // Mermaid has no fallback engine: "disabled" simply means the fenced
+        // block stays a code block. Nothing to load here, the renderer does it
+        // on the first diagram; `engineDidChange()` below restyles open editors.
+        MermaidRenderer.shared.isEnabled = isExtensionEnabled(MermaidExtension.shared.id)
 
         MathRendering.shared.engineDidChange()
     }

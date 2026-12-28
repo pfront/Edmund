@@ -1,6 +1,5 @@
 import Testing
 import AppKit
-import CryptoKit
 @testable import EdmundCore
 
 @Suite("Mermaid — edit mode")
@@ -36,36 +35,24 @@ struct MermaidEditModeTests {
         #expect(css.contains(".mermaid-diagram { margin: var(--diagram-margin) 0;"))
     }
 
-    // MARK: Rendered (gated on a real payload)
+    // MARK: Rendered
 
-    private var archiveURL: URL? {
-        ProcessInfo.processInfo.environment["MERMAID_ARCHIVE"].map { URL(fileURLWithPath: $0) }
-    }
-
-    /// Stands up `MermaidRenderer.shared` from the local payload — the editor
-    /// reaches the shared instance directly — and tears it down after.
+    /// Turns on `MermaidRenderer.shared` (the editor reaches it directly) and turns
+    /// it off after. Synchronous on purpose: no other main-actor test can run in
+    /// between and see the shared instance enabled.
     @MainActor
-    private func withLoadedRenderer(_ body: () throws -> Void) async throws {
-        guard let archiveURL else { return }   // skipped without the local payload
-        let data = try Data(contentsOf: archiveURL)
-        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mermaid-em-\(UUID().uuidString)", isDirectory: true)
+    private func withLoadedRenderer(_ body: () throws -> Void) throws {
         defer {
-            try? FileManager.default.removeItem(at: dir)
             MermaidRenderer.shared.unload()
             MermaidRenderer.shared.isEnabled = false
         }
-        let installer = ExtensionPayloadInstaller(payload: MermaidRelease.payload)
-        try await installer.installAtomically(archive: data, sha256: sha, into: dir)
-        MermaidRenderer.shared.load(dir: dir)
         MermaidRenderer.shared.isEnabled = true
         try body()
     }
 
     @Test("Caret outside: the fence collapses under a diagram overlay on its first character")
     @MainActor func inactiveRendersDiagram() async throws {
-        try await withLoadedRenderer {
+        try withLoadedRenderer {
             let editor = makeEditor()
             let styled = editor.styleBlock(fence)
 
@@ -108,7 +95,7 @@ struct MermaidEditModeTests {
 
     @Test("Caret inside: raw source and the ordinary dimmed fences, no overlay")
     @MainActor func activeShowsSource() async throws {
-        try await withLoadedRenderer {
+        try withLoadedRenderer {
             let editor = makeEditor()
             let styled = editor.styleBlock(fence, cursorPosition: 14)
             #expect(styled.attribute(.fragmentOverlay, at: 0, effectiveRange: nil) == nil)
@@ -118,7 +105,7 @@ struct MermaidEditModeTests {
 
     @Test("Source that doesn't parse falls back to the code block rather than a broken overlay")
     @MainActor func malformedFallsBack() async throws {
-        try await withLoadedRenderer {
+        try withLoadedRenderer {
             let editor = makeEditor()
             let styled = editor.styleBlock("```mermaid\nnot a diagram {{{\n```")
             #expect(styled.attribute(.fragmentOverlay, at: 0, effectiveRange: nil) == nil)
@@ -128,7 +115,7 @@ struct MermaidEditModeTests {
 
     @Test("Disabling the extension reverts to the code block without an unload")
     @MainActor func disableReverts() async throws {
-        try await withLoadedRenderer {
+        try withLoadedRenderer {
             let editor = makeEditor()
             #expect(editor.styleBlock(fence).attribute(.fragmentOverlay, at: 0, effectiveRange: nil) != nil)
             MermaidRenderer.shared.isEnabled = false

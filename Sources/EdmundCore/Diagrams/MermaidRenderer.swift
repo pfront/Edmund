@@ -38,12 +38,11 @@ struct MermaidStyle: Hashable {
 /// Renders Mermaid diagram source to SVG using `beautiful-mermaid` (MIT), run
 /// as plain JavaScript in JavaScriptCore — the "Mermaid" extension's engine.
 ///
-/// Not ready until `install()` has downloaded, verified and evaluated the
-/// payload; until then `svg(source:style:)` returns nil and every caller falls
-/// back to showing the fenced code block as ordinary code. Every failure mode
-/// (no network, hash mismatch, JS load error, a diagram the library can't
-/// parse) degrades that same way — never crash, never install or trust an
-/// unverified artifact.
+/// The library is loaded from the app's own resources by the first diagram that
+/// needs it, so a document without diagrams never pays for 1.5 MB of
+/// JavaScript. Every failure mode (missing file, JS load error, a diagram the
+/// library can't parse) makes `svg(source:style:)` return nil, and the caller
+/// falls back to showing the fenced code block as ordinary code.
 ///
 /// Rendering is genuinely synchronous, which is the reason for hosting the
 /// library here rather than in a WKWebView: `DocumentHTML.full` is a
@@ -54,11 +53,13 @@ public final class MermaidRenderer {
     public static let shared = MermaidRenderer()
 
     /// Whether the user has the extension enabled. Rendering is refused when
-    /// false even if the payload is installed, so disabling takes effect
-    /// without an uninstall.
+    /// false even if the library is loaded.
     public var isEnabled = false
 
-    private let installer: ExtensionPayloadInstaller
+    private let directory: URL?
+    /// Set when loading failed, so a broken file is not re-read on every
+    /// keystroke.
+    private var loadFailed = false
     private var context: JSContext?
     private var render: JSValue?
 
@@ -72,39 +73,28 @@ public final class MermaidRenderer {
     /// being saved; the flattened string is never kept.
     private let imageCache = NSCache<NSString, NSImage>()
 
-    public init(installer: ExtensionPayloadInstaller = ExtensionPayloadInstaller(payload: MermaidRelease.payload)) {
-        self.installer = installer
+    public init(directory: URL? = MermaidRelease.bundledDirectory) {
+        self.directory = directory
         cache.countLimit = 64
         imageCache.countLimit = 64
     }
 
-    /// Whether the payload is loaded and rendering can be attempted.
+    /// Whether the library is loaded. False until the first diagram.
     public var isReady: Bool { render != nil }
 
-    /// The installer's current state, for Settings to surface (downloading %,
-    /// verifying, ready, failed → retry).
-    public var installState: ExtensionInstallState {
-        get async { await installer.state }
-    }
-
-    /// Downloads/verifies/installs (if needed) and evaluates the payload.
-    /// Safe to call repeatedly; a no-op once already `isReady`.
-    public func install() async {
-        guard !isReady, let dir = try? await installer.ensureInstalled() else { return }
-        load(dir: dir)
-    }
-
-    /// Unloads the library and removes its files from disk. Safe to call even
-    /// if never installed.
-    public func uninstall() async {
-        unload()
-        await installer.uninstall()
+    /// The render function, loading the vendored library on first use.
+    private func loadedRender() -> JSValue? {
+        if render == nil, !loadFailed, let directory {
+            load(dir: directory)
+            loadFailed = render == nil
+        }
+        return render
     }
 
     /// Evaluates the payload in a fresh `JSContext`. Internal so tests can
     /// load an unpacked payload directly, without a network fixture.
     func load(dir: URL) {
-        let file = dir.appendingPathComponent(MermaidRelease.payload.sentinelFile)
+        let file = dir.appendingPathComponent(MermaidRelease.scriptName)
         guard let source = try? String(contentsOf: file, encoding: .utf8),
               let ctx = JSContext() else {
             Log.error("Mermaid: cannot read payload at \(file.path)")
@@ -134,19 +124,21 @@ public final class MermaidRenderer {
     func unload() {
         render = nil
         context = nil
+        loadFailed = false
         cache.removeAllObjects()
         imageCache.removeAllObjects()
     }
 
     /// Renders `source` to a self-contained SVG string, or nil when the
-    /// extension is disabled, not installed, or the diagram doesn't parse.
+    /// extension is disabled, the library can't be loaded, or the diagram
+    /// doesn't parse.
     ///
     /// The bridge returns `"ERROR: …"` rather than throwing: an exception
     /// crossing the JSContext boundary is much harder to attribute than a
     /// sentinel string, and a malformed diagram is an expected input here, not
     /// an exceptional one.
     func svg(source: String, style: MermaidStyle) -> String? {
-        guard isEnabled, let render else { return nil }
+        guard isEnabled, let render = loadedRender() else { return nil }
 
         let key = "\(style.backgroundHex)|\(style.foregroundHex)|\(source)" as NSString
         if let hit = cache.object(forKey: key) { return hit as String }

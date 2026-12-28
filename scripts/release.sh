@@ -29,7 +29,7 @@ DMG="build/Edmund-${VERSION}.dmg"
 echo "Releasing Edmund ${VERSION} (build ${BUILD})"
 
 # ── Build ────────────────────────────────────────────────────────────────────
-./scripts/build-app.sh
+./scripts/build-app.sh --variant sparkle
 
 # ── Disk image ────────────────────────────────────────────────────────────────
 # create-dmg exits 2 when it can't Developer-ID-sign / notarize the image (we
