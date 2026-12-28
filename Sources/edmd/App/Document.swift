@@ -48,6 +48,7 @@ class Document: NSDocument, HeadingNavigable {
     private var findController: FindController!
     private var formatBar: FormatBarView!
     private var readView: ReadModeWebView?
+    private var readViewTop: NSLayoutConstraint?
     /// The right-hand inspector (outline + info) and its split item, which
     /// `toggleInspector(_:)` collapses and expands.
     private(set) var inspector: InspectorViewController!
@@ -296,14 +297,18 @@ class Document: NSDocument, HeadingNavigable {
     }
 
     /// Pins `view` to every edge of `container`.
-    private static func pin(_ view: NSView, to container: NSView) {
+    /// Returns the top constraint, for a view that makes room for the bars.
+    @discardableResult
+    private static func pin(_ view: NSView, to container: NSView) -> NSLayoutConstraint {
         view.translatesAutoresizingMaskIntoConstraints = false
+        let top = view.topAnchor.constraint(equalTo: container.topAnchor)
         NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: container.topAnchor),
+            top,
             view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
+        return top
     }
 
     /// The editor pane (text, status, find and format bars) beside the
@@ -962,7 +967,9 @@ class Document: NSDocument, HeadingNavigable {
                 v.isHidden = true
                 // Below the floating status bar so counts stay visible.
                 containerView.addSubview(v, positioned: .below, relativeTo: statusBar)
-                Self.pin(v, to: containerView)   // constraints, not autoresizing; see makeEditorPane
+                // Constraints, not autoresizing; see makeEditorPane. The top
+                // moves down for the find bar (`layoutTopBars`).
+                readViewTop = Self.pin(v, to: containerView)
                 // Route internal navigation through the editor's link resolver
                 // (which resolves against this document's directory and opens via
                 // NSDocumentController) instead of navigating the webview.
@@ -987,7 +994,9 @@ class Document: NSDocument, HeadingNavigable {
                     read.isHidden = false
                     self.scrollView.isHidden = true
                     self.editor.isEditorPresentationActive = false
-                    self.editor.window?.makeFirstResponder(read)
+                    // A reload while typing in the find bar leaves the focus there.
+                    if !self.findController.hasFocus { self.editor.window?.makeFirstResponder(read) }
+                    self.findController.pageDidLoad(read)
                 }
                 readView = v
                 return v
@@ -1062,7 +1071,8 @@ class Document: NSDocument, HeadingNavigable {
         readView?.isHidden = true
         scrollView.isHidden = false
         editor.isEditorPresentationActive = true
-        editor.window?.makeFirstResponder(editor)
+        if !findController.hasFocus { editor.window?.makeFirstResponder(editor) }
+        findController.pageDidHide()
         editor.textLayoutManager?.textViewportLayoutController.layoutViewport()
         editor.needsDisplay = true
     }
@@ -1395,6 +1405,8 @@ class Document: NSDocument, HeadingNavigable {
             bar.frame = NSRect(x: 0, y: y, width: containerView.bounds.width, height: h)
         }
         editor.additionalTopInset = containerView.bounds.height - y
+        // The page has no inset to scroll under the bars; it starts below them.
+        readViewTop?.constant = containerView.bounds.height - y
     }
 
     /// File ▸ Duplicate (⇧⌘S). With Auto Save off there are no versions to
@@ -1459,8 +1471,21 @@ class Document: NSDocument, HeadingNavigable {
             // Read mode the web view has focus, and its own Copy is already rich.
             return editor.window?.firstResponder === editor && editor.selectedRange().length > 0
         }
+        if [#selector(showFindBar(_:)), #selector(findNext(_:)), #selector(findPrevious(_:))].contains(item.action) {
+            return editor?.viewMode == .reading
+        }
         return super.validateMenuItem(item)
     }
+
+    // MARK: Find in Read mode
+    //
+    // The Find menu's selectors, which the editor answers while it has the
+    // focus. In Read mode the web view has it, and they arrive here. No
+    // `showFindReplaceBar`: Find and Replace stays dimmed.
+
+    @objc func showFindBar(_ sender: Any?) { findController.editorToggleFind(replace: false) }
+    @objc func findNext(_ sender: Any?) { findController.editorFindNext() }
+    @objc func findPrevious(_ sender: Any?) { findController.editorFindPrevious() }
 
     /// Toggle the editing view ↔ Read (the View-menu ⌘E item and the toolbar
     /// button). With source mode on the editing view is Source, so this flips

@@ -275,7 +275,7 @@ private final class SegmentTabbingControl: NSSegmentedControl {
 ///
 /// Dumb view: owns the controls, reports events through closures. All logic is
 /// in `FindController`.
-final class FindBarView: ChromeBarView, NSSearchFieldDelegate {
+final class FindBarView: ChromeBarView, NSSearchFieldDelegate, NSMenuItemValidation {
 
     let searchField = CountingSearchField()
     let replaceField = NSTextField()
@@ -312,6 +312,14 @@ final class FindBarView: ChromeBarView, NSSearchFieldDelegate {
 
     var caseSensitive = false { didSet { syncOptionMenu() } }
     var wholeWord = false { didSet { syncOptionMenu() } }
+
+    /// Off in Read mode: no Replace checkbox, and the row it opens closes.
+    var allowsReplace = true {
+        didSet {
+            replaceToggle.isHidden = !allowsReplace
+            if !allowsReplace, showsReplaceRow { showsReplaceRow = false }
+        }
+    }
 
     var showsReplaceRow: Bool {
         get { !grid.row(at: 1).isHidden }
@@ -499,6 +507,10 @@ final class FindBarView: ChromeBarView, NSSearchFieldDelegate {
     @objc func findNext(_ sender: Any?) { onNext?() }
     @objc func findPrevious(_ sender: Any?) { onPrevious?() }
     @objc func hideFindBar(_ sender: Any?) { onDone?() }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(showFindReplaceBar(_:)) || allowsReplace
+    }
 
     // MARK: - Actions
 

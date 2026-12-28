@@ -38,6 +38,10 @@ import VideoToolbox
 ///                     the desktop); `sleep` ~3000 after it for the animation
 ///   find on|off|replace  open/close the find bar (⌘F's own handler) without
 ///                     activating the app the way an AX-driven ⌘F would
+///   findtype <text>   set the open find bar's search text, as typing it does
+///   findkey <sel>     send a Find command from the window's first responder, as
+///                     its menu item does (`findkey findNext:`), and report the
+///                     match count
 ///   readscroll <y>    raw-scroll the Read-mode webview to y
 ///   readclick <css>   click the first element matching a CSS selector in Read
 ///   readeval <js>     evaluate JavaScript in the Read-mode webview, report the result
@@ -414,6 +418,27 @@ enum ReproScript {
                     web.evaluateJavaScript("document.querySelector('\(selector)').click()",
                                            completionHandler: nil)
                     Log.info("repro readclick \(arg)", category: .app)
+                }
+            case "findtype", "findkey":
+                scheduleDoc(after: delay) { doc in
+                    guard let window = doc.windowControllers.first?.window,
+                          let bar = firstFindBar(in: window.contentView) else {
+                        report("repro \(cmd): no find bar"); return
+                    }
+                    if cmd == "findtype" {
+                        bar.searchField.stringValue = arg
+                        bar.onSearchChanged?()
+                    } else {
+                        // AppKit's order for a menu command: the responder
+                        // chain, then the window's document.
+                        let action = NSSelectorFromString(arg)
+                        var sent = window.firstResponder?.tryToPerform(action, with: nil) ?? false
+                        if !sent, doc.responds(to: action) { doc.perform(action, with: nil); sent = true }
+                        report("repro findkey \(arg) sent=\(sent)")
+                    }
+                    let info = bar.searchField.matchInfo
+                    report("repro find showing=\(!bar.isHidden) text=\(bar.searchField.stringValue) "
+                           + "match=\(info?.current.map { $0 + 1 } ?? 0)/\(info?.total ?? 0)")
                 }
             case "readeval":
                 // Evaluates JavaScript in the Read-mode webview and reports the
@@ -1555,6 +1580,14 @@ enum ReproScript {
         if let button = view as? NSButton, button.bezelStyle == .helpButton { return button }
         for sub in view.subviews {
             if let hit = helpButton(in: sub) { return hit }
+        }
+        return nil
+    }
+
+    private static func firstFindBar(in view: NSView?) -> FindBarView? {
+        if let bar = view as? FindBarView { return bar }
+        for sub in view?.subviews ?? [] {
+            if let bar = firstFindBar(in: sub) { return bar }
         }
         return nil
     }

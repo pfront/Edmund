@@ -203,8 +203,8 @@ extension EditorTextView {
     }
 
     // MARK: - Menu / keyboard actions
-    // Only implemented here, so in Reading mode (webview is first responder)
-    // these gray out automatically — no explicit validation needed.
+    // In Reading mode the web view is first responder: `Document` answers the
+    // same selectors there, except Find and Replace, which grays out.
 
     @objc public func showFindBar(_ sender: Any?)      { findHandler?.editorToggleFind(replace: false) }
     @objc public func showFindReplaceBar(_ sender: Any?) { findHandler?.editorToggleFind(replace: true) }

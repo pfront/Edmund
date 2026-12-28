@@ -434,6 +434,16 @@ Notable subsystems:
   *inside* the segmented controls, so `‹`, `›`, `Replace` and `All` are each
   individually reachable — and ⇧Tab walks it in reverse. Both behaviours
   needed AppKit worked around; see §8.
+- **Find in Read mode**: the same bar and `FindEngine`, without replace, over
+  the page's visible text (`ReadModeWebView+Find.swift`). Static scripts in
+  their own content world return the text once per load, blocks separated
+  by line feeds; only match offsets go back, so neither the document nor the
+  query reaches JavaScript. Matches are painted with the CSS Custom Highlight
+  API (Safari 17.2; before it, only the current one, as the selection), except
+  in diagrams, where WebKit paints none and a box goes behind the label. The
+  web view has the focus in Read, so `Document` answers the Find commands.
+  `FindController.page` says which of the two is being searched, and a view
+  switch or reload with the bar open searches again.
 - **Mode-switch viewport sync** (Edit ↔ Read, line-accurate both ways):
   read HTML blocks carry `id="edmund-l<startLine>"` anchors; scroll maps as
   (anchor line, fraction-into-block) via API-injected `evaluateJavaScript`

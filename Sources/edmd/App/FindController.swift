@@ -4,6 +4,10 @@ import EdmundCore
 /// Owns the find bar and drives search/replace against one document's editor.
 /// Created by `Document` after the editor/scroll/container views exist.
 ///
+/// While Read mode's page is on screen (`page`) the same bar searches that
+/// instead, without replace: `ReadModeWebView+Find` supplies its text and draws
+/// the matches.
+///
 /// Search is draw-only (highlights via `EditorTextView.setFindMatches`); the
 /// only text mutation is Replace / Replace All, done through the editor's
 /// sanctioned edit cycle so undo, recompose and storage == rawSource all hold.
@@ -23,6 +27,21 @@ final class FindController: NSObject, EditorFindHandling {
 
     /// The bar view, exposed for `Document.layoutTopBars()`.
     var barView: FindBarView { bar }
+
+    /// Read mode's page while it is the view on screen, nil in Edit and Source.
+    private weak var page: ReadModeWebView?
+    /// The page's text, nil until it arrives after a load.
+    private var pageText: String?
+    /// Where a new search on the page starts: the top of the viewport, then
+    /// the match last stepped to. The page has no caret.
+    private var pageAnchor = 0
+    private var pageMatch: Int?
+
+    /// Whether the user is typing in the bar, so a view swap or a page reload
+    /// must not take the focus.
+    var hasFocus: Bool {
+        (bar.window?.firstResponder as? NSView)?.isDescendant(of: bar) == true
+    }
 
     /// The scroll view's top content inset before we pushed content down for the
     /// bar (usually the toolbar overlap). Restored on hide.
@@ -74,6 +93,8 @@ final class FindController: NSObject, EditorFindHandling {
     /// up closes it; pressing the other one switches to it, so ⌘F from the
     /// replace bar drops the replace row rather than closing outright.
     func editorToggleFind(replace: Bool) {
+        // The page is read-only.
+        let replace = replace && page == nil
         if isShowing && bar.showsReplaceRow == replace {
             editorHideFind()
         } else {
@@ -101,6 +122,12 @@ final class FindController: NSObject, EditorFindHandling {
         // magnifier) visibly settle a pass later.
         bar.layoutSubtreeIfNeeded()
 
+        if page != nil {
+            editor.window?.makeFirstResponder(bar.searchField)
+            loadPageText(seedingFromSelection: true, reveal: true)
+            return
+        }
+
         // Seed from the current selection when it's a single line of text.
         let sel = editor.selectedRange()
         if sel.length > 0 {
@@ -116,8 +143,9 @@ final class FindController: NSObject, EditorFindHandling {
         isShowing = false
         bar.isHidden = true
         editor?.clearFindMatches()
+        page?.clearFindMatches()
         onLayoutNeeded?()
-        editor?.window?.makeFirstResponder(editor)
+        editor?.window?.makeFirstResponder(page ?? editor)
     }
 
     func editorFindNext() {
@@ -126,6 +154,63 @@ final class FindController: NSObject, EditorFindHandling {
 
     func editorFindPrevious() {
         if isShowing { step(-1) } else { editorShowFind(replace: false) }
+    }
+
+    // MARK: - Read mode
+
+    /// Read mode's page is on screen, or has just reloaded there.
+    func pageDidLoad(_ read: ReadModeWebView) {
+        let isNew = page !== read
+        page = read
+        pageText = nil
+        bar.allowsReplace = false
+        guard isShowing else { return }
+        if isNew {
+            editor?.clearFindMatches()
+            layoutBar()   // the replace row may have just gone
+        }
+        // Never scrolls: the page was put where the user left it.
+        loadPageText(seedingFromSelection: false, reveal: false)
+    }
+
+    /// The editor is back on screen.
+    func pageDidHide() {
+        guard let read = page else { return }
+        page = nil
+        pageText = nil
+        bar.allowsReplace = true
+        guard isShowing else { return }
+        read.clearFindMatches()
+        runSearch(resetToFirst: false)
+    }
+
+    private func loadPageText(seedingFromSelection: Bool, reveal: Bool) {
+        guard let read = page else { return }
+        let typed = bar.searchField.stringValue
+        read.loadFindText { [weak self, weak read] found in
+            guard let self, let read, self.page === read, self.isShowing, let found else { return }
+            self.pageText = found.text
+            self.pageAnchor = found.viewportOffset
+            let picked = found.selection.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Not over something typed while the page answered.
+            if seedingFromSelection, !picked.isEmpty, !picked.contains("\n"),
+               self.bar.searchField.stringValue == typed {
+                self.bar.searchField.stringValue = picked
+                self.bar.searchField.selectText(nil)
+            }
+            self.runSearch(resetToFirst: reveal)
+        }
+    }
+
+    private func searchPage(_ read: ReadModeWebView, reveal: Bool) {
+        // Still loading: `loadPageText` runs the search when the text is in.
+        guard let pageText else { return }
+        matches = FindEngine.matches(of: bar.searchField.stringValue, in: pageText,
+                                     caseSensitive: bar.caseSensitive,
+                                     wholeWord: bar.wholeWord)
+        pageMatch = matches.isEmpty ? nil : matches.firstIndex { $0.location >= pageAnchor } ?? 0
+        bar.setCount(current: pageMatch, total: matches.count)
+        read.showFindMatches(matches, current: pageMatch, reveal: reveal)
     }
 
     // MARK: - Layout
@@ -142,7 +227,8 @@ final class FindController: NSObject, EditorFindHandling {
     private var matches: [NSRange] = []
 
     @objc private func editorTextChanged() {
-        guard isShowing else { return }
+        // Read mode re-renders after an edit; `pageDidLoad` searches again.
+        guard isShowing, page == nil else { return }
         runSearch(resetToFirst: false)
     }
 
@@ -150,6 +236,7 @@ final class FindController: NSObject, EditorFindHandling {
     /// match at/after the caret (new search); otherwise keeps the closest index
     /// so a live edit doesn't jump the selection around.
     private func runSearch(resetToFirst: Bool) {
+        if let page { return searchPage(page, reveal: resetToFirst) }
         guard let editor else { return }
         let needle = bar.searchField.stringValue
         matches = FindEngine.matches(of: needle, in: editor.rawSource,
@@ -169,6 +256,15 @@ final class FindController: NSObject, EditorFindHandling {
     }
 
     private func step(_ delta: Int) {
+        if let page {
+            guard let current = pageMatch, !matches.isEmpty else { return }
+            let next = (current + delta + matches.count) % matches.count
+            pageMatch = next
+            pageAnchor = matches[next].location
+            bar.setCount(current: next, total: matches.count)
+            page.showFindMatches(matches, current: next, reveal: true)
+            return
+        }
         guard let editor, !matches.isEmpty,
               let current = editor.currentMatchIndex else { return }
         let next = (current + delta + matches.count) % matches.count
@@ -183,7 +279,7 @@ final class FindController: NSObject, EditorFindHandling {
     // recompose triggered. Never mutate storage outside this cycle.
 
     private func replaceCurrent() {
-        guard let editor, let idx = editor.currentMatchIndex,
+        guard page == nil, let editor, let idx = editor.currentMatchIndex,
               matches.indices.contains(idx) else { return }
         let range = matches[idx]
         let replacement = bar.replaceField.stringValue
@@ -193,7 +289,7 @@ final class FindController: NSObject, EditorFindHandling {
     }
 
     private func replaceAll() {
-        guard let editor, !matches.isEmpty else { return }
+        guard page == nil, let editor, !matches.isEmpty else { return }
         let replacement = bar.replaceField.stringValue
         // Rebuild the whole source once (back-to-front so earlier offsets stay
         // valid) and apply it as a single edit → a single undo step.
