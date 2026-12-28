@@ -10,6 +10,7 @@ struct GeneralSettingsView: View {
     @AppStorage(AppSettings.Key.reopenWindows) private var reopenWindows = false
     @AppStorage(AppSettings.Key.startupAction) private var startupAction = AppSettings.StartupAction.createNewDocument
     @AppStorage(AppSettings.Key.openInReadMode) private var openInReadMode = false
+    @AppStorage(AppSettings.Key.inspectorSide) private var inspectorSide = AppSettings.InspectorSide.right
     @AppStorage(AppSettings.Key.autoSaveWithVersions) private var autoSave = true
     @State private var showingWarnings = false
     @State private var showingVersionHistory = false
@@ -83,6 +84,19 @@ struct GeneralSettingsView: View {
                         .padding(.leading, 20)
                         .padding(.top, 3)
                 }
+            }
+
+            GridRow {
+                Text("Inspector position:")
+                    .gridColumnAlignment(.trailing)
+                Picker("", selection: $inspectorSide) {
+                    ForEach(AppSettings.InspectorSide.allCases) { Text($0.label).tag($0) }
+                }
+                .accessibilityLabel("Inspector position")
+                .labelsHidden()
+                .pickerStyle(.radioGroup)
+                .horizontalRadioGroupLayout()
+                .onChange(of: inspectorSide) { AppSettings.applyInspectorSideToOpenDocuments() }
             }
 
             GridRow {

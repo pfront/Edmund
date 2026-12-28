@@ -46,13 +46,22 @@ final class FormatToolbar: NSObject {
     /// full-height inspector as in CotEditor. The formatting group stays
     /// *allowed*, so it can be dragged in from Customize Toolbar, but the
     /// default bar has no formatting items.
-    static func defaultIdentifiers(viewMode: NSToolbarItem.Identifier) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, viewMode, .inspectorTrackingSeparator, .flexibleSpace, inspector]
+    ///
+    /// With the inspector on the left there is no separator: the strip above
+    /// it holds the window's buttons and title, which need more than its width.
+    static func defaultIdentifiers(viewMode: NSToolbarItem.Identifier,
+                                   inspectorOnLeft: Bool = false) -> [NSToolbarItem.Identifier] {
+        if inspectorOnLeft {
+            return [.flexibleSpace, viewMode, inspector]
+        }
+        return [.flexibleSpace, viewMode, .inspectorTrackingSeparator, .flexibleSpace, inspector]
     }
 
-    static func allowedIdentifiers(viewMode: NSToolbarItem.Identifier) -> [NSToolbarItem.Identifier] {
-        [format, checklist, table, image, link, share, viewMode, .inspectorTrackingSeparator, inspector,
-         .space, .flexibleSpace]
+    static func allowedIdentifiers(viewMode: NSToolbarItem.Identifier,
+                                   inspectorOnLeft: Bool = false) -> [NSToolbarItem.Identifier] {
+        [format, checklist, table, image, link, share, viewMode]
+            + (inspectorOnLeft ? [] : [.inspectorTrackingSeparator])
+            + [inspector, .space, .flexibleSpace]
     }
 
     /// Builds one of the formatting items, or nil if `id` isn't ours (the

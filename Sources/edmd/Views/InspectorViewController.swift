@@ -3,7 +3,7 @@ import EdmundCore
 
 // MARK: - Inspector
 
-/// The window's right-hand inspector, CotEditor's layout: a row of icon tabs
+/// The window's inspector, CotEditor's layout: a row of icon tabs
 /// under the toolbar, then the selected pane. Outline is the document's
 /// heading tree in a source-list `NSOutlineView`, every heading with
 /// sub-headings getting its own disclosure triangle; it opens expanded, except

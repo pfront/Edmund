@@ -78,6 +78,21 @@ private let appKitItems: Set<NSToolbarItem.Identifier> = [.space, .flexibleSpace
         #expect(folder.contains(.sidebarTrackingSeparator))
     }
 
+    /// The strip above a left inspector holds the window's buttons and title,
+    /// so nothing divides the toolbar at its edge.
+    @Test func leftInspectorToolbarHasNoInspectorSeparator() {
+        let doc = Document()
+        for (base, sidebar) in [(Document.documentToolbarID, false), (Document.folderToolbarID, true)] {
+            let toolbar = NSToolbar(identifier: base + Document.leftInspectorSuffix)
+            for ids in [doc.toolbarDefaultItemIdentifiers(toolbar), doc.toolbarAllowedItemIdentifiers(toolbar)] {
+                #expect(!ids.contains(.inspectorTrackingSeparator))
+                #expect(!ids.contains(Document.folderInspectorSeparatorID))
+                #expect(ids.contains(.sidebarTrackingSeparator) == sidebar)
+                #expect(ids.contains(FormatToolbar.inspector) && ids.contains(viewMode))
+            }
+        }
+    }
+
     @Test func everyDefaultItemIsAlsoAllowed() {
         let allowed = Set(FormatToolbar.allowedIdentifiers(viewMode: viewMode))
         for id in FormatToolbar.defaultIdentifiers(viewMode: viewMode) {

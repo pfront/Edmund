@@ -24,6 +24,10 @@ class Document: NSDocument, HeadingNavigable {
     /// A file's toolbar in a folder window: the usual items after the
     /// sidebar's toggle. Its own identifier, so the two layouts are saved apart.
     static let folderToolbarID = "FolderToolbar1"
+    static let documentToolbarID = "MainToolbar4"
+    /// Ends the identifier of either toolbar while the inspector is on the
+    /// left: that layout has no inspector divider, so it is saved apart.
+    static let leftInspectorSuffix = "-InspectorLeft"
     /// The folder toolbar's inspector divider. AppKit's own
     /// `.inspectorTrackingSeparator` follows the window's split, which in a
     /// folder window is sidebar + file; this one follows the file's split.
@@ -49,7 +53,8 @@ class Document: NSDocument, HeadingNavigable {
     private var formatBar: FormatBarView!
     private var readView: ReadModeWebView?
     private var readViewTop: NSLayoutConstraint?
-    /// The right-hand inspector (outline + info) and its split item, which
+    /// The inspector (outline + info), right of the text unless
+    /// `AppSettings.inspectorSide` says left, and its split item, which
     /// `toggleInspector(_:)` collapses and expands.
     private(set) var inspector: InspectorViewController!
     private(set) var inspectorItem: NSSplitViewItem!
@@ -186,7 +191,7 @@ class Document: NSDocument, HeadingNavigable {
 
         makeEditor(width: windowWidth, height: windowHeight)
 
-        window.toolbar = makeToolbar(identifier: "MainToolbar4")
+        window.toolbar = makeToolbar(identifier: Self.documentToolbarID)
         window.toolbarStyle = .unified
         window.titlebarSeparatorStyle = .line
 
@@ -284,7 +289,8 @@ class Document: NSDocument, HeadingNavigable {
         // separator; it also discards any layout they customized under
         // MainToolbar3.
         formatToolbar = FormatToolbar(document: self)
-        let toolbar = NSToolbar(identifier: identifier)
+        let toolbar = NSToolbar(identifier: AppSettings.inspectorSide == .left
+            ? identifier + Self.leftInspectorSuffix : identifier)
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = true
@@ -383,10 +389,11 @@ class Document: NSDocument, HeadingNavigable {
         // once content scrolls under the toolbar, which the editor never does.
         let editorItem = NSSplitViewItem(viewController: editorPane)
         editorItem.titlebarSeparatorStyle = .line
+        let side = AppSettings.inspectorSide
         split.addSplitViewItem(editorItem)
-        split.addSplitViewItem(inspectorItem)
+        split.insertSplitViewItem(inspectorItem, at: side == .left ? 0 : 1)
         // Open/closed and width carry over to the next window and launch.
-        split.splitView.autosaveName = "EdmundInspector"
+        split.splitView.autosaveName = Self.inspectorAutosaveName(side)
         split.view.frame = contentBounds
         // The outline and Info are only kept current while they are showing;
         // catch both up whenever the inspector opens.
@@ -423,6 +430,38 @@ class Document: NSDocument, HeadingNavigable {
             name: NSTextView.didChangeSelectionNotification, object: editor
         )
         return split
+    }
+
+    /// Saved apart per side: the split saves its panes by position.
+    private static func inspectorAutosaveName(_ side: AppSettings.InspectorSide) -> String {
+        side == .left ? "EdmundInspectorLeft" : "EdmundInspector"
+    }
+
+    /// Moves the inspector to the side the setting names, as open or closed
+    /// and as wide as it is, with a toolbar to match.
+    func applyInspectorSide() {
+        let side = AppSettings.inspectorSide
+        guard let split = editorSplit, let inspectorItem,
+              (split.splitViewItems.first === inspectorItem) != (side == .left) else { return }
+        let collapsed = inspectorItem.isCollapsed, width = inspector.view.frame.width
+        // Unnamed while it changes, or the move is saved under the old side.
+        split.splitView.autosaveName = nil
+        split.removeSplitViewItem(inspectorItem)
+        split.insertSplitViewItem(inspectorItem, at: side == .left ? 0 : 1)
+        split.splitView.autosaveName = Self.inspectorAutosaveName(side)
+        // The other side's last state just came back; this window's wins.
+        inspectorItem.isCollapsed = collapsed
+        if !collapsed {
+            split.view.layoutSubtreeIfNeeded()
+            split.splitView.setPosition(side == .left ? width : split.splitView.bounds.width - width,
+                                        ofDividerAt: 0)
+        }
+        if let folder {
+            folder.replaceToolbar(of: self)
+        } else {
+            windowControllers.first?.window?.toolbar = makeToolbar(identifier: Self.documentToolbarID)
+            applyToolbarVisibility()
+        }
     }
 
     /// Wires the document to the window it is shown in. Paired with
@@ -1550,23 +1589,33 @@ class Document: NSDocument, HeadingNavigable {
 
 extension Document: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        sidebarItems(toolbar) + withFolderSeparator(toolbar, FormatToolbar.defaultIdentifiers(viewMode: Self.viewModeItemID))
+        sidebarItems(toolbar) + withFolderSeparator(toolbar, FormatToolbar.defaultIdentifiers(
+            viewMode: Self.viewModeItemID, inspectorOnLeft: Self.inspectorIsOnLeft(toolbar)))
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        sidebarItems(toolbar) + withFolderSeparator(toolbar, FormatToolbar.allowedIdentifiers(viewMode: Self.viewModeItemID))
+        sidebarItems(toolbar) + withFolderSeparator(toolbar, FormatToolbar.allowedIdentifiers(
+            viewMode: Self.viewModeItemID, inspectorOnLeft: Self.inspectorIsOnLeft(toolbar)))
+    }
+
+    private static func isFolderToolbar(_ toolbar: NSToolbar) -> Bool {
+        toolbar.identifier.hasPrefix(folderToolbarID)
+    }
+
+    private static func inspectorIsOnLeft(_ toolbar: NSToolbar) -> Bool {
+        toolbar.identifier.hasSuffix(leftInspectorSuffix)
     }
 
     /// In a folder window the divider is ours, bound to the file's split (see
     /// `folderInspectorSeparatorID`).
     private func withFolderSeparator(_ toolbar: NSToolbar,
                                      _ ids: [NSToolbarItem.Identifier]) -> [NSToolbarItem.Identifier] {
-        guard toolbar.identifier == Self.folderToolbarID else { return ids }
+        guard Self.isFolderToolbar(toolbar) else { return ids }
         return ids.map { $0 == .inspectorTrackingSeparator ? Self.folderInspectorSeparatorID : $0 }
     }
 
     private func sidebarItems(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbar.identifier == Self.folderToolbarID ? [.toggleSidebar, .sidebarTrackingSeparator] : []
+        Self.isFolderToolbar(toolbar) ? [.toggleSidebar, .sidebarTrackingSeparator] : []
     }
 
     func toolbar(_ toolbar: NSToolbar,

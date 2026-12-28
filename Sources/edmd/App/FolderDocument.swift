@@ -120,6 +120,18 @@ final class FolderDocument: NSDocument {
         updateEditedState()
     }
 
+    /// Gives a file kept here a new toolbar, shown if the file is.
+    func replaceToolbar(of document: Document) {
+        let key = ObjectIdentifier(document)
+        guard let pane = views[key]?.pane else { return }
+        let toolbar = document.makeToolbar(identifier: Document.folderToolbarID)
+        views[key] = (pane, toolbar)
+        if document === current {
+            windowController.window?.toolbar = toolbar
+            document.applyToolbarVisibility()
+        }
+    }
+
     /// Whether a file open here at or under `url` has unsaved changes: Move
     /// to Trash is refused for it, so the changes can't go with the file.
     func hasUnsavedFile(under url: URL) -> Bool {

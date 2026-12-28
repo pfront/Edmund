@@ -114,6 +114,7 @@ enum AppSettings {
         static let renderBlankLinesAsBreaks = "settings.reading.renderBlankLinesAsBreaks"
         static let sourceMode = "settings.view.sourceMode"
         static let openInReadMode = "settings.general.openInReadMode"
+        static let inspectorSide = "settings.general.inspectorSide"
         static let enabledExtensionIDs = "settings.extensions.enabledIDs"
         static let offerCrashReports = "settings.advanced.offerCrashReports"
         static let lastWindowWidth  = "settings.window.lastWidth"
@@ -297,6 +298,26 @@ enum AppSettings {
     static var openInReadMode: Bool {
         get { UserDefaults.standard.bool(forKey: Key.openInReadMode) }
         set { UserDefaults.standard.set(newValue, forKey: Key.openInReadMode) }
+    }
+
+    /// Which side of the text the inspector (outline and info) is on.
+    enum InspectorSide: String, CaseIterable, Identifiable {
+        case left, right
+        var id: String { rawValue }
+        var label: String { self == .left ? "Left" : "Right" }
+    }
+
+    static var inspectorSide: InspectorSide {
+        get { UserDefaults.standard.string(forKey: Key.inspectorSide).flatMap(InspectorSide.init) ?? .right }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Key.inspectorSide) }
+    }
+
+    /// Moves the inspector in every open window, folder windows' kept files
+    /// included.
+    @MainActor static func applyInspectorSideToOpenDocuments() {
+        for case let document as Document in NSDocumentController.shared.documents {
+            document.applyInspectorSide()
+        }
     }
 
     /// Read mode: render runs of blank lines as proportional vertical space
