@@ -113,6 +113,7 @@ enum AppSettings {
         static let logRetention = "settings.general.logRetention"
         static let renderBlankLinesAsBreaks = "settings.reading.renderBlankLinesAsBreaks"
         static let sourceMode = "settings.view.sourceMode"
+        static let openInReadMode = "settings.general.openInReadMode"
         static let enabledExtensionIDs = "settings.extensions.enabledIDs"
         static let offerCrashReports = "settings.advanced.offerCrashReports"
         static let lastWindowWidth  = "settings.window.lastWidth"
@@ -289,6 +290,13 @@ enum AppSettings {
     static var sourceMode: Bool {
         get { UserDefaults.standard.bool(forKey: Key.sourceMode) }
         set { UserDefaults.standard.set(newValue, forKey: Key.sourceMode) }
+    }
+
+    /// Files with something in them open in Read mode; new and empty ones
+    /// still open for editing (`Document.attach(to:)`). Defaults off.
+    static var openInReadMode: Bool {
+        get { UserDefaults.standard.bool(forKey: Key.openInReadMode) }
+        set { UserDefaults.standard.set(newValue, forKey: Key.openInReadMode) }
     }
 
     /// Read mode: render runs of blank lines as proportional vertical space

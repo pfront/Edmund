@@ -9,6 +9,7 @@ struct GeneralSettingsView: View {
     @AppStorage(AppSettings.Key.quitWhenAllWindowsClosed) private var quitWhenAllClosed = false
     @AppStorage(AppSettings.Key.reopenWindows) private var reopenWindows = false
     @AppStorage(AppSettings.Key.startupAction) private var startupAction = AppSettings.StartupAction.createNewDocument
+    @AppStorage(AppSettings.Key.openInReadMode) private var openInReadMode = false
     @AppStorage(AppSettings.Key.autoSaveWithVersions) private var autoSave = true
     @State private var showingWarnings = false
     @State private var showingVersionHistory = false
@@ -51,6 +52,20 @@ struct GeneralSettingsView: View {
             }
 
             Divider().gridCellColumns(2)
+
+            GridRow {
+                Text("Document open:")
+                    .gridColumnAlignment(.trailing)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Open documents in Read mode", isOn: $openInReadMode)
+                    Text("New and empty documents open in Edit mode.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 380, alignment: .leading)
+                        .padding(.leading, 20)
+                }
+            }
 
             GridRow {
                 Text("Document save:")

@@ -34,6 +34,7 @@ Swift name) is what you pass as a launch arg.
 | Swift name | Key string | Purpose |
 |---|---|---|
 | `reopenWindows` | `settings.general.reopenWindows` | Reopen last windows on launch |
+| `openInReadMode` | `settings.general.openInReadMode` | Open non-empty files in Read mode (default off) |
 | `startupAction` | `settings.general.startupAction` | What to do at startup (new doc / reopen / nothing) |
 | `autoSaveWithVersions` | `settings.general.autoSaveWithVersions` | NSDocument autosave-in-place vs versions |
 | `conflictResolution` | `settings.general.conflictResolution` | File-changed-on-disk handling |

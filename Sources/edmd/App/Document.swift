@@ -458,10 +458,19 @@ class Document: NSDocument, HeadingNavigable {
         window.makeFirstResponder(editor)
         applyToolbarVisibility()
         refreshFormatBar()
-        // Before the source-mode switch below, which reads the editor's text.
+        // Parked content means the file was just read: a folder window's
+        // switch back to a kept file has none, and leaves its mode alone. No
+        // URL (a new document, a draft) or no text is something to write in.
+        let opensInReadMode = AppSettings.openInReadMode && fileURL != nil
+            && pendingContent?.isEmpty == false
+        // Before the mode switches below, which read the editor's text.
         adoptPendingContent()
-        // Honor the persisted source-mode preference for the editing view.
-        if AppSettings.sourceMode { setViewMode(.source) }
+        if opensInReadMode {
+            setViewMode(.reading)
+        } else if AppSettings.sourceMode {
+            // Honor the persisted source-mode preference for the editing view.
+            applySourceMode()
+        }
         updateStatusBar()
     }
 
