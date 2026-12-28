@@ -57,7 +57,9 @@ Shared plumbing:
   HTML preview), only the file's thumbnail. `QuickLookPage.thumbnail` draws the
   RTF export's page (AppKit's HTML importer, no web view, so it renders
   off-window) onto a white 400 × 518pt portrait page, from only the first ~6 KB
-  of the document (`QuickLookPage.thumbnailSource`). It is a bitmap, so no
+  of the document (`QuickLookPage.thumbnailSource`). `restoringPageStyle` puts
+  back what AppKit's HTML importer loses (space above headings, plain list
+  markers), and `PageLayoutManager` keeps wrapped code's fill to its text. It is a bitmap, so no
   text selection in the column. `QLThumbnailMinimumDimension` 64 keeps the
   generic icon at sizes where the text can't be read. `ThumbnailInfo.plist`
   imports `net.daringfireball.markdown`: macOS declares no Markdown type

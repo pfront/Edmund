@@ -70,6 +70,32 @@ struct QuickLookPageTests {
                                         pixelSize: CGSize(width: 200, height: 259)) != nil)
     }
 
+    // The importer drops the space above headings, and drew a bullet in the
+    // code box of the item's first word.
+    @Test("The thumbnail keeps the space above headings and plain list markers")
+    @MainActor func thumbnailPageStyle() throws {
+        let md = "# One\n\nBody text, long enough to be most of it.\n\n## Two\n\n- `code` first\n- plain\n\n1. **bold**\n"
+        let html = RichTextExport.html(markdown: md, theme: .quickLook, callouts: Callout.defaultStyles,
+                                       baseURL: nil, options: ReadRenderOptions())
+        let text = QuickLookPage.restoringPageStyle(try RichTextExport.attributedString(fromHTML: html))
+        let string = text.string as NSString
+        func attribute<T>(_ key: NSAttributedString.Key, _ needle: String, _: T.Type) -> T? {
+            text.attribute(key, at: string.range(of: needle).location, effectiveRange: nil) as? T
+        }
+        let first = try #require(attribute(.paragraphStyle, "One", NSParagraphStyle.self))
+        let second = try #require(attribute(.paragraphStyle, "Two", NSParagraphStyle.self))
+        #expect(first.paragraphSpacingBefore == 0)
+        #expect(second.paragraphSpacingBefore > 5)
+
+        let body = try #require(attribute(.font, "Body", NSFont.self))
+        for marker in ["\t\u{2022}\tcode", "\t1.\tbold"] {
+            try #require(string.range(of: marker).location != NSNotFound)
+            #expect(attribute(.font, marker, NSFont.self) == body)
+            #expect(attribute(.backgroundColor, marker, NSColor.self) == nil)
+        }
+        #expect(attribute(.font, "code first", NSFont.self) != body)
+    }
+
     @Test("A short document renders whole in the thumbnail")
     @MainActor func thumbnailSourceShort() {
         let md = "# Title\n\nShort body.\n"

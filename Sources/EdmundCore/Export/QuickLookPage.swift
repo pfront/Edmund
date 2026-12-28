@@ -64,6 +64,48 @@ public enum QuickLookPage {
         return String(markdown[..<(lastBlockEnd ?? lastLineEnd)])
     }
 
+    /// Puts back two things of the page's CSS that AppKit's HTML importer loses:
+    /// the space above headings (`HTMLTheme`: 1.7em, collapsed with the space
+    /// below what precedes it), and list markers in the body's look, which it
+    /// gives the style of the item's first word: a bullet in a code box.
+    /// Thumbnail only; exported rich text keeps what the importer made.
+    static func restoringPageStyle(_ input: NSAttributedString) -> NSAttributedString {
+        let text = NSMutableAttributedString(attributedString: input)
+        let string = text.string as NSString
+        // The body font: what most of the text outside code is set in.
+        var lengths: [NSFont: Int] = [:]
+        text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            if let font = value as? NSFont, !font.isFixedPitch { lengths[font, default: 0] += range.length }
+        }
+        let body = lengths.max { $0.value < $1.value }?.key
+        var spacingAbove: CGFloat?   // nil before the first paragraph
+        var start = 0
+        while start < string.length {
+            let paragraph = string.paragraphRange(for: NSRange(location: start, length: 0))
+            defer { start = paragraph.upperBound }
+            guard let style = text.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle
+            else { spacingAbove = 0; continue }
+            if style.headerLevel > 0, let above = spacingAbove,
+               let font = text.attribute(.font, at: start, effectiveRange: nil) as? NSFont {
+                let spaced = style.mutableCopy() as! NSMutableParagraphStyle
+                spaced.paragraphSpacingBefore = max(0, 1.7 * font.pointSize - above)
+                text.addAttribute(.paragraphStyle, value: spaced, range: paragraph)
+            }
+            // "\t•\tfirst item": the marker is the text up to the second tab.
+            if !style.textLists.isEmpty, let body, string.character(at: start) == 0x09 {
+                let rest = NSRange(location: start + 1, length: paragraph.upperBound - start - 1)
+                let tab = string.range(of: "\t", range: rest)
+                if tab.location != NSNotFound {
+                    let marker = NSRange(location: start, length: tab.upperBound - start)
+                    text.addAttribute(.font, value: body, range: marker)
+                    text.removeAttribute(.backgroundColor, range: marker)
+                }
+            }
+            spacingAbove = style.paragraphSpacing
+        }
+        return text
+    }
+
     /// The document's first page as a light, paper-like image of `pixelSize`
     /// (document thumbnails read as paper in both appearances). Nil when the
     /// page can't be imported, so Quick Look falls back to the generic icon.
@@ -73,7 +115,7 @@ public enum QuickLookPage {
                                        baseURL: baseURL, options: ReadRenderOptions())
         let width = Int(pixelSize.width.rounded()), height = Int(pixelSize.height.rounded())
         guard width > 0, height > 0,
-              let text = try? RichTextExport.attributedString(fromHTML: html),
+              let text = (try? RichTextExport.attributedString(fromHTML: html)).map(restoringPageStyle),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                   bytesPerRow: 0, space: space,
@@ -89,7 +131,7 @@ public enum QuickLookPage {
         ctx.scaleBy(x: scale, y: -scale)
 
         let storage = NSTextStorage(attributedString: text)
-        let layout = NSLayoutManager()
+        let layout = PageLayoutManager()
         let container = NSTextContainer(size: CGSize(width: page.width - 2 * margin,
                                                      height: page.height - 2 * margin))
         container.lineFragmentPadding = 0
@@ -105,5 +147,29 @@ public enum QuickLookPage {
         layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
         NSGraphicsContext.restoreGraphicsState()
         return ctx.makeImage()
+    }
+}
+
+/// Fills inline code's background behind its own text only. AppKit's fill runs
+/// to the ends of the line when the code wraps, over a list item's indent too.
+private final class PageLayoutManager: NSLayoutManager {
+    private var origin = CGPoint.zero
+
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        self.origin = origin
+        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+    }
+
+    override func fillBackgroundRectArray(_ rectArray: UnsafePointer<NSRect>, count rectCount: Int,
+                                          forCharacterRange charRange: NSRange, color: NSColor) {
+        let glyphs = glyphRange(forCharacterRange: charRange, actualCharacterRange: nil)
+        var rects: [NSRect] = []
+        enumerateLineFragments(forGlyphRange: glyphs) { _, _, container, line, _ in
+            let part = NSIntersectionRange(glyphs, line)
+            guard part.length > 0 else { return }
+            rects.append(self.boundingRect(forGlyphRange: part, in: container)
+                .offsetBy(dx: self.origin.x, dy: self.origin.y))
+        }
+        super.fillBackgroundRectArray(rects, count: rects.count, forCharacterRange: charRange, color: color)
     }
 }
