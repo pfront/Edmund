@@ -27,6 +27,9 @@ final class PreviewProvider: QLPreviewProvider, QLPreviewingController {
         qlLog.log("providePreview: \(url.lastPathComponent, privacy: .public)")
         let markdown = try String(contentsOf: url, encoding: .utf8)
         let html = await MainActor.run {
+            // On whatever the app's Extensions setting says: the extension has
+            // its own sandbox and can't read the app's defaults.
+            MermaidRenderer.shared.isEnabled = true
             let appearanceDark = NSApplication.shared.effectiveAppearance
                 .bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             // The extension's appearance may not track the system's; the global

@@ -260,9 +260,9 @@ for dest in "${BUNDLE}/Contents/Resources" "${APPEX}/Contents/Resources" \
         [ -e "$bundle" ] && cp -R "$bundle" "$dest/"
     done
     prune_math_fonts "$dest"
-    # Only the app draws diagrams; the Quick Look extensions show the fence as
-    # code, so they don't need their own 1.5 MB copy of the library.
-    [ "$dest" = "${BUNDLE}/Contents/Resources" ] || \
+    # The app and the Quick Look preview draw diagrams. A thumbnail is too small
+    # to read one, so it shows the fence as code and skips the 1.5 MB library.
+    [ "$dest" != "${THUMB_APPEX}/Contents/Resources" ] || \
         find "$dest/Edmund_EdmundCore.bundle" -type d -name Mermaid -prune -exec rm -rf {} +
     # SwiftPM writes SwiftMath's bundle an Info.plist with no CFBundleIdentifier,
     # and App Store Connect rejects any bundle without one ("Missing Bundle

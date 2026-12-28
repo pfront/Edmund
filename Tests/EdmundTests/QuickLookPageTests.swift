@@ -18,6 +18,24 @@ struct QuickLookPageTests {
         #expect(html.contains("<li>"))
     }
 
+    /// What `PreviewProvider` turns on; the thumbnail extension ships without
+    /// the library and keeps the fence.
+    @Test("The page draws a diagram as inline SVG, in both appearances")
+    @MainActor func mermaidDiagram() {
+        MermaidRenderer.shared.isEnabled = true
+        defer {
+            MermaidRenderer.shared.unload()
+            MermaidRenderer.shared.isEnabled = false
+        }
+        let md = "```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```\n"
+        for dark in [false, true] {
+            let html = QuickLookPage.html(markdown: md, baseURL: nil, dark: dark)
+            #expect(html.contains("class=\"mermaid-diagram\" role=\"img\""))
+            #expect(html.contains("<svg"))
+            #expect(!html.contains("data-source="))
+        }
+    }
+
     /// Fraction of `rect`'s pixels darker than mid-gray.
     private func inkFraction(_ image: CGImage, in rect: CGRect) -> Double {
         let rep = NSBitmapImageRep(cgImage: image)

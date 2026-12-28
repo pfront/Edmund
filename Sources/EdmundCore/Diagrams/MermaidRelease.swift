@@ -33,7 +33,7 @@ public enum MermaidRelease {
         "135071f07173aba0473343630291d93d0b065e76a3db4619937b8d87cf4fb86c"
 
     /// The vendored directory inside EdmundCore's resource bundle. Nil only in
-    /// a bundle assembled without it (the Quick Look extensions).
+    /// a bundle assembled without it (the thumbnail extension).
     public static var bundledDirectory: URL? {
         Bundle.edmundCore.url(forResource: "Mermaid", withExtension: nil)
     }

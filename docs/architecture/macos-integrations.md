@@ -49,7 +49,9 @@ Shared plumbing:
   preview time; an open preview does not follow a light/dark flip. The theme is
   `EditorTheme.quickLook`: system-ui (`HTMLTheme.cssFontStack` has a `system-ui`
   keyword branch) at the 13pt macOS body size, with tighter margins and 1em
-  bullets (`QuickLookPage.css`).
+  bullets (`QuickLookPage.css`). Mermaid diagrams are drawn whatever the app's
+  Extensions setting says, since the appex can't read the app's defaults; the
+  first one costs about 110 ms, 40 of them about 0.9 s (release build, M3 Pro).
 - **The thumbnail** is what Finder's preview column and large icons show: the
   column never displays a data-based preview live (not even Quick Look's own
   HTML preview), only the file's thumbnail. `QuickLookPage.thumbnail` draws the
