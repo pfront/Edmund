@@ -69,6 +69,9 @@ enum ViewMenu {
         viewMenu.addItem(MenuCommand(id: "view.toggleInspector", group: "View",
                                      title: "Show Inspector",
                                      action: #selector(Document.toggleInspectorShown(_:))).makeItem())
+        viewMenu.addItem(MenuCommand(id: "view.toggleMinimap", group: "View",
+                                     title: "Show Minimap",
+                                     action: #selector(Document.toggleMinimapShown(_:))).makeItem())
         // A folder window's file browser: enabled only there (the action is
         // the folder window controller's) and retitled Show/Hide by it.
         // ⌃⌘S, the system's shortcut for it.

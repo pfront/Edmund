@@ -50,6 +50,7 @@ class Document: NSDocument, HeadingNavigable {
     private var scrollView: NSScrollView!
     private var containerView: NSView!
     private var findController: FindController!
+    private var minimap: MinimapController!
     private var formatBar: FormatBarView!
     private var readView: ReadModeWebView?
     private var readViewTop: NSLayoutConstraint?
@@ -302,17 +303,17 @@ class Document: NSDocument, HeadingNavigable {
         return toolbar
     }
 
-    /// Pins `view` to every edge of `container`.
+    /// Pins `view` to every edge of `container`, up to the minimap's.
     /// Returns the top constraint, for a view that makes room for the bars.
     @discardableResult
-    private static func pin(_ view: NSView, to container: NSView) -> NSLayoutConstraint {
+    private func pin(_ view: NSView, to container: NSView) -> NSLayoutConstraint {
         view.translatesAutoresizingMaskIntoConstraints = false
         let top = view.topAnchor.constraint(equalTo: container.topAnchor)
         NSLayoutConstraint.activate([
             top,
             view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            view.trailingAnchor.constraint(equalTo: minimap.textArea.trailingAnchor),
         ])
         return top
     }
@@ -343,11 +344,13 @@ class Document: NSDocument, HeadingNavigable {
 
         containerView = NSView(frame: contentBounds)
         containerView.autoresizesSubviews = true
-        containerView.addSubview(scrollView)
+        minimap = MinimapController(editor: editor, container: containerView)
+        minimap.observe(scrollView)
+        containerView.addSubview(scrollView, positioned: .below, relativeTo: minimap.view)
         // Edges by constraints, not autoresizing: on macOS 14, resizing the
         // container during a folder window's setup left an autoresized scroll
         // view the right height but a toolbar height too low.
-        Self.pin(scrollView, to: containerView)
+        pin(scrollView, to: containerView)
         containerView.addSubview(statusBar)   // overlay, on top of the text
 
         // The editor pane and the inspector, as AppKit's own split: its
@@ -420,6 +423,7 @@ class Document: NSDocument, HeadingNavigable {
         formatBar.setFrameSize(NSSize(width: containerView.bounds.width, height: formatBar.preferredHeight))
         // Below the floating status bar so counts stay on top.
         containerView.addSubview(formatBar, positioned: .below, relativeTo: statusBar)
+        minimap.setShown(AppSettings.showMinimap)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(editorDidChange(_:)),
@@ -685,6 +689,7 @@ class Document: NSDocument, HeadingNavigable {
             self.statusMetrics = (source: text, words: words, characters: characters)
             // Push the fresh counts; the line/location are current there.
             self.updateStatusBar()
+            self.minimap.textDidChange()
         }
         statusMetricsWorkItem = work
         if statusMetrics == nil {
@@ -1009,7 +1014,7 @@ class Document: NSDocument, HeadingNavigable {
                 containerView.addSubview(v, positioned: .below, relativeTo: statusBar)
                 // Constraints, not autoresizing; see makeEditorPane. The top
                 // moves down for the find bar (`layoutTopBars`).
-                readViewTop = Self.pin(v, to: containerView)
+                readViewTop = pin(v, to: containerView)
                 // Route internal navigation through the editor's link resolver
                 // (which resolves against this document's directory and opens via
                 // NSDocumentController) instead of navigating the webview.
@@ -1038,6 +1043,7 @@ class Document: NSDocument, HeadingNavigable {
                     // A reload while typing in the find bar leaves the focus there.
                     if !self.findController.hasFocus { self.editor.window?.makeFirstResponder(read) }
                     self.findController.pageDidLoad(read)
+                    self.minimap.pageDidLoad(read)
                 }
                 readView = v
                 return v
@@ -1135,6 +1141,7 @@ class Document: NSDocument, HeadingNavigable {
         editor.isEditorPresentationActive = true
         if !findController.hasFocus { editor.window?.makeFirstResponder(editor) }
         findController.pageDidHide()
+        minimap.editorDidShow()
         editor.textLayoutManager?.textViewportLayoutController.layoutViewport()
         editor.needsDisplay = true
     }
@@ -1410,6 +1417,14 @@ class Document: NSDocument, HeadingNavigable {
         AppSettings.applyEditSettingsToOpenDocuments()
     }
 
+    /// View ▸ Show/Hide Minimap, in every window.
+    @objc func toggleMinimapShown(_ sender: Any?) {
+        AppSettings.showMinimap.toggle()
+        for case let document as Document in NSDocumentController.shared.documents {
+            document.minimap?.setShown(AppSettings.showMinimap)
+        }
+    }
+
     /// View ▸ Show/Hide Status Bar and Always Show Status Bar. App-wide, like the
     /// toolbar pair: saving posts `StatusBarPrefs.didChangeNotification`, which
     /// every window's bar observes.
@@ -1469,6 +1484,7 @@ class Document: NSDocument, HeadingNavigable {
         editor.additionalTopInset = containerView.bounds.height - y
         // The page has no inset to scroll under the bars; it starts below them.
         readViewTop?.constant = containerView.bounds.height - y
+        minimap.setTopInset(containerView.bounds.height - y)
     }
 
     /// File ▸ Duplicate (⇧⌘S). With Auto Save off there are no versions to
@@ -1509,6 +1525,9 @@ class Document: NSDocument, HeadingNavigable {
         }
         if item.action == #selector(toggleStatusBarShown(_:)) {
             item.title = StatusBarPrefs.load().isShown ? "Hide Status Bar" : "Show Status Bar"
+        }
+        if item.action == #selector(toggleMinimapShown(_:)) {
+            item.title = AppSettings.showMinimap ? "Hide Minimap" : "Show Minimap"
         }
         if item.action == #selector(toggleInspectorShown(_:)) {
             item.title = inspectorItem?.isCollapsed == false ? "Hide Inspector" : "Show Inspector"

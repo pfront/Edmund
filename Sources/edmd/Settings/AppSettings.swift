@@ -115,6 +115,7 @@ enum AppSettings {
         static let sourceMode = "settings.view.sourceMode"
         static let openInReadMode = "settings.general.openInReadMode"
         static let inspectorSide = "settings.general.inspectorSide"
+        static let showMinimap = "settings.view.showMinimap"
         static let enabledExtensionIDs = "settings.extensions.enabledIDs"
         static let offerCrashReports = "settings.advanced.offerCrashReports"
         static let lastWindowWidth  = "settings.window.lastWidth"
@@ -298,6 +299,12 @@ enum AppSettings {
     static var openInReadMode: Bool {
         get { UserDefaults.standard.bool(forKey: Key.openInReadMode) }
         set { UserDefaults.standard.set(newValue, forKey: Key.openInReadMode) }
+    }
+
+    /// The minimap beside the text (View menu). Defaults on.
+    static var showMinimap: Bool {
+        get { UserDefaults.standard.object(forKey: Key.showMinimap) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Key.showMinimap) }
     }
 
     /// Which side of the text the inspector (outline and info) is on.

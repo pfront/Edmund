@@ -155,8 +155,9 @@ extension EditorTextView {
     /// the viewport (small margin allowed). Does not touch the caret or
     /// selection. See `centerViewportOnCaret` for why this needs a settle-pass
     /// loop (TextKit 2 height estimates above the target can throw off the
-    /// first scroll).
-    public func scrollCharacterToTop(_ offset: Int) {
+    /// first scroll). `below` puts it that far down instead, though never with
+    /// the document's first line lower than the top.
+    public func scrollCharacterToTop(_ offset: Int, below margin: CGFloat = 0) {
         guard let scrollView = enclosingScrollView else { return }
         // The target's absolute Y is only trustworthy once everything ABOVE it
         // is laid out for real: a Y computed against estimates lands wrong, and
@@ -184,7 +185,11 @@ extension EditorTextView {
         guard let rect = lineRect(forCharacterAt: offset) else { return }
         // Top of the *visible* area: without the inset the anchored line lands
         // at the top of the clip, which is behind the bars.
-        let clampedY = clampedScrollY(rect.minY + textContainerOrigin.y - viewportTopInset)
+        func target(_ rect: CGRect) -> CGFloat {
+            let y = rect.minY + textContainerOrigin.y - viewportTopInset
+            return clampedScrollY(margin > 0 ? max(min(y, overscrollTopPad - viewportTopInset), y - margin) : y)
+        }
+        let clampedY = target(rect)
 
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: clampedY))
         scrollView.reflectScrolledClipView(scrollView.contentView)
@@ -193,7 +198,7 @@ extension EditorTextView {
         for _ in 0..<6 {
             tlm.textViewportLayoutController.layoutViewport()
             guard let settled = lineRect(forCharacterAt: offset) else { return }
-            let settledY = clampedScrollY(settled.minY + textContainerOrigin.y - viewportTopInset)
+            let settledY = target(settled)
             guard abs(settledY - scrollView.contentView.bounds.origin.y) > 1 else { return }
             scrollView.contentView.scroll(to: NSPoint(x: 0, y: settledY))
             scrollView.reflectScrolledClipView(scrollView.contentView)

@@ -29,7 +29,11 @@ public final class ReadModeWebView: WKWebView {
         // the menu item. Both must be set for right-click → Inspect Element to
         // work; the developer tools must also be enabled in Safari's settings.
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        let viewportMessages = ReadViewportMessages()
+        config.userContentController.add(viewportMessages, contentWorld: Self.viewportWorld,
+                                         name: Self.viewportHandler)
         super.init(frame: .zero, configuration: config)
+        viewportMessages.owner = self
         coordinator.owner = self
         navigationDelegate = coordinator
         // Until a page paints, WebKit fills the view with white: a flash in
@@ -70,6 +74,10 @@ public final class ReadModeWebView: WKWebView {
     /// 1-based source line. The owner flips `[ ]`/`[x]` in the editor and
     /// re-renders; the view itself never edits.
     public var onToggleTask: ((Int) -> Void)?
+
+    /// Called with the top and bottom of the viewport as it scrolls, once
+    /// `trackViewport()` has been called for the page.
+    public var onViewportChange: ((_ top: ReadPosition, _ bottom: ReadPosition) -> Void)?
 
     /// Called after a `loadHTMLString` finishes (including any pending scroll
     /// restore, applied first — see `pendingScrollRestore`).
