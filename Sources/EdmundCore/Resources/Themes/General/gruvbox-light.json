@@ -1,0 +1,16 @@
+{
+  "name": "gruvbox-light",
+  "displayName": "Gruvbox",
+  "appearance": "light",
+
+  "text": "#3c3836",
+  "invisibles": "#a89984",
+  "checkbox": "#79740e",
+  "link": "#076678",
+  "highlight": "#f0d795",
+  "background": "#fbf1c7",
+  "selection": "#ebdbb2",
+  "cursor": "#af3a03",
+
+  "syntaxTheme": "gruvbox-code-light"
+}

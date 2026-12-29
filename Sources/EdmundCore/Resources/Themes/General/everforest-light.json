@@ -1,0 +1,16 @@
+{
+  "name": "everforest-light",
+  "displayName": "Everforest",
+  "appearance": "light",
+
+  "text": "#5c6a72",
+  "invisibles": "#939f91",
+  "checkbox": "#8da101",
+  "link": "#3a94c5",
+  "highlight": "#f9e9bf",
+  "background": "#fffbef",
+  "selection": "#f0f2d4",
+  "cursor": "#f57d26",
+
+  "syntaxTheme": "everforest-code-light"
+}

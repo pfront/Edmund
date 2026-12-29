@@ -115,7 +115,13 @@ The list is by no means exhaustive, and neither was it meant to be. I just wante
 - Apple and Iowan Old Style for the aesthetics
   - [Tomorrow/Tomorrow Night](https://github.com/chriskempson/tomorrow-theme),
     [One Light/Dark](https://github.com/atom/atom/tree/master/packages/one-dark-syntax), 
-    [Solarized](https://ethanschoonover.com/solarized/), and
+    [Solarized](https://ethanschoonover.com/solarized/),
+    [Catppuccin](https://github.com/catppuccin/catppuccin),
+    [Gruvbox](https://github.com/morhetz/gruvbox),
+    [Rosé Pine](https://github.com/rose-pine/neovim),
+    [Everforest](https://github.com/sainnhe/everforest),
+    [Nord](https://github.com/nordtheme/nord),
+    [Tokyo Night](https://github.com/folke/tokyonight.nvim), and
     Anura and Dendrobates (from [CotEditor](https://github.com/coteditor/CotEditor)) for the editor/code themes
 - [create-dmg](https://github.com/sindresorhus/create-dmg), [screenshot-studio](https://screenshot-studio.com), and [shields](https://shields.io) for the utilities
 - Claude, [caveman](https://github.com/JuliusBrussee/caveman), and [ponytail](https://github.com/DietrichGebert/ponytail) for the engineering. 

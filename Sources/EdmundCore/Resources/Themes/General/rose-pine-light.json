@@ -1,0 +1,16 @@
+{
+  "name": "rose-pine-light",
+  "displayName": "Rosé Pine",
+  "appearance": "light",
+
+  "text": "#464261",
+  "invisibles": "#9893a5",
+  "checkbox": "#907aa9",
+  "link": "#286983",
+  "highlight": "#f6debf",
+  "background": "#faf4ed",
+  "selection": "#dfdad9",
+  "cursor": "#d7827e",
+
+  "syntaxTheme": "rose-pine-code-light"
+}

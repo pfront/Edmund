@@ -1,0 +1,18 @@
+{
+  "name": "catppuccin-code-light",
+  "displayName": "Catppuccin",
+  "appearance": "light",
+
+  "plain": "#4c4f69",
+  "keyword": "#8839ef",
+  "command": "#1e66f5",
+  "type": "#df8e1d",
+  "attribute": "#179299",
+  "variable": "#e64553",
+  "value": "#fe640b",
+  "number": "#fe640b",
+  "string": "#40a02b",
+  "comment": "#7c7f93",
+
+  "background": "#e6e9ef"
+}

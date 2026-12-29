@@ -1,0 +1,16 @@
+{
+  "name": "nord",
+  "displayName": "Nord",
+  "appearance": "dark",
+
+  "text": "#d8dee9",
+  "invisibles": "#616e88",
+  "checkbox": "#81a1c1",
+  "link": "#88c0d0",
+  "highlight": "#5d5a53",
+  "background": "#2e3440",
+  "selection": "#434c5e",
+  "cursor": "#d8dee9",
+
+  "syntaxTheme": "nord-code"
+}

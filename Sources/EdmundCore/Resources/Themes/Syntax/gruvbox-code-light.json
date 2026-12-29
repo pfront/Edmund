@@ -1,0 +1,18 @@
+{
+  "name": "gruvbox-code-light",
+  "displayName": "Gruvbox",
+  "appearance": "light",
+
+  "plain": "#3c3836",
+  "keyword": "#9d0006",
+  "command": "#427b58",
+  "type": "#b57614",
+  "attribute": "#427b58",
+  "variable": "#076678",
+  "value": "#8f3f71",
+  "number": "#8f3f71",
+  "string": "#79740e",
+  "comment": "#7c6f64",
+
+  "background": "#f2e5bc"
+}

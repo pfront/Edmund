@@ -1,0 +1,18 @@
+{
+  "name": "catppuccin-code-dark",
+  "displayName": "Catppuccin",
+  "appearance": "dark",
+
+  "plain": "#cdd6f4",
+  "keyword": "#cba6f7",
+  "command": "#89b4fa",
+  "type": "#f9e2af",
+  "attribute": "#94e2d5",
+  "variable": "#eba0ac",
+  "value": "#fab387",
+  "number": "#fab387",
+  "string": "#a6e3a1",
+  "comment": "#9399b2",
+
+  "background": "#181825"
+}

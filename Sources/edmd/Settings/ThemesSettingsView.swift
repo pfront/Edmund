@@ -57,7 +57,7 @@ struct ThemesSettingsView: View {
     /// Starts at the Extensions sidebar's width, so the two panes open alike;
     /// theme names are longer than extension names, so this one is draggable
     /// from there. Never remembered — see `onAppear` on the body.
-    @State private var sidebarWidth: CGFloat = SettingsSidebar.width
+    @State private var sidebarWidth: CGFloat = Self.defaultSidebarWidth
     @State private var dragStartWidth: CGFloat?
     @FocusState private var sidebarFocused: Bool
 
@@ -124,7 +124,7 @@ struct ThemesSettingsView: View {
         // The drag is a look-at-this-for-a-moment affordance, not a preference:
         // every visit starts at the width the pane was designed around, so a
         // one-off drag can't leave the sidebar permanently odd.
-        .onAppear { sidebarWidth = SettingsSidebar.width }
+        .onAppear { sidebarWidth = Self.defaultSidebarWidth }
         // The file goes, and nothing here can bring it back.
         .confirmationDialog(deleteTitle, isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive, action: deleteSelected)
@@ -428,6 +428,9 @@ struct ThemesSettingsView: View {
     /// Narrow enough to be worth doing, wide enough that the detail box still
     /// holds its widest row — the font preview and its buttons.
     private static let minSidebarWidth: CGFloat = 120
+    /// Beside a scroll bar that always shows, "Catppuccin (Light)" truncates at
+    /// the shared 140; past 147 the detail box no longer fits the pane.
+    private static let defaultSidebarWidth: CGFloat = 146
     private static let maxSidebarWidth: CGFloat = 240
 
     /// One collapsible group. Collapsing clips the rows to zero height rather

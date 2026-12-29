@@ -1,0 +1,16 @@
+{
+  "name": "everforest-dark",
+  "displayName": "Everforest",
+  "appearance": "dark",
+
+  "text": "#d3c6aa",
+  "invisibles": "#859289",
+  "checkbox": "#a7c080",
+  "link": "#7fbbb3",
+  "highlight": "#4d4c43",
+  "background": "#2d353b",
+  "selection": "#543a48",
+  "cursor": "#e69875",
+
+  "syntaxTheme": "everforest-code-dark"
+}

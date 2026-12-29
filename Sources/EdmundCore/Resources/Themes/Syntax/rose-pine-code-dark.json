@@ -1,0 +1,18 @@
+{
+  "name": "rose-pine-code-dark",
+  "displayName": "Rosé Pine",
+  "appearance": "dark",
+
+  "plain": "#e0def4",
+  "keyword": "#31748f",
+  "command": "#ebbcba",
+  "type": "#9ccfd8",
+  "attribute": "#c4a7e7",
+  "variable": "#eb6f92",
+  "value": "#ebbcba",
+  "number": "#ebbcba",
+  "string": "#f6c177",
+  "comment": "#908caa",
+
+  "background": "#1f1d2e"
+}

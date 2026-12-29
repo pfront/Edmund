@@ -1,0 +1,18 @@
+{
+  "name": "rose-pine-code-light",
+  "displayName": "Rosé Pine",
+  "appearance": "light",
+
+  "plain": "#464261",
+  "keyword": "#286983",
+  "command": "#d7827e",
+  "type": "#56949f",
+  "attribute": "#907aa9",
+  "variable": "#b4637a",
+  "value": "#d7827e",
+  "number": "#d7827e",
+  "string": "#ea9d34",
+  "comment": "#797593",
+
+  "background": "#f2e9e1"
+}

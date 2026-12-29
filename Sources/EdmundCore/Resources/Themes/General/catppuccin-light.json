@@ -1,0 +1,16 @@
+{
+  "name": "catppuccin-light",
+  "displayName": "Catppuccin",
+  "appearance": "light",
+
+  "text": "#4c4f69",
+  "invisibles": "#9ca0b0",
+  "checkbox": "#8839ef",
+  "link": "#1e66f5",
+  "highlight": "#ead3b4",
+  "background": "#eff1f5",
+  "selection": "#ccd0da",
+  "cursor": "#dc8a78",
+
+  "syntaxTheme": "catppuccin-code-light"
+}

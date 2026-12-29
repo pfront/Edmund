@@ -1,0 +1,16 @@
+{
+  "name": "catppuccin-dark",
+  "displayName": "Catppuccin",
+  "appearance": "dark",
+
+  "text": "#cdd6f4",
+  "invisibles": "#6c7086",
+  "checkbox": "#cba6f7",
+  "link": "#89b4fa",
+  "highlight": "#554f4e",
+  "background": "#1e1e2e",
+  "selection": "#45475a",
+  "cursor": "#f5e0dc",
+
+  "syntaxTheme": "catppuccin-code-dark"
+}

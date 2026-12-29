@@ -1,0 +1,16 @@
+{
+  "name": "tokyo-night",
+  "displayName": "Tokyo Night",
+  "appearance": "dark",
+
+  "text": "#c0caf5",
+  "invisibles": "#565f89",
+  "checkbox": "#bb9af7",
+  "link": "#7aa2f7",
+  "highlight": "#4b4036",
+  "background": "#1a1b26",
+  "selection": "#283457",
+  "cursor": "#c0caf5",
+
+  "syntaxTheme": "tokyo-night-code"
+}

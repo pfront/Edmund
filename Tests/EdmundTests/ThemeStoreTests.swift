@@ -231,6 +231,39 @@ struct ThemeStoreTests {
         }
     }
 
+    /// A theme naming a missing code theme, or an unparsable color, falls back
+    /// silently, and a highlight or selection too close to the text hides it.
+    /// 4:1 rather than WCAG's 4.5: Solarized's own highlight sits just below.
+    @Test("Every bundled editor theme has its code theme and readable text")
+    func bundledEditorThemesAreUsable() throws {
+        func luminance(_ hex: String) throws -> Double {
+            let color = try #require(NSColor(hex: hex)?.usingColorSpace(.sRGB), "not a color: \(hex)")
+            func linear(_ c: CGFloat) -> Double {
+                c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent)
+                + 0.0722 * linear(color.blueComponent)
+        }
+        let store = ThemeStore.shared
+        for theme in store.generalThemes() where store.isBuiltIn(theme.name) {
+            if let name = theme.syntaxTheme {
+                let code = try #require(store.syntaxThemes().first { $0.name == name },
+                                        "\(theme.name) names a missing code theme")
+                #expect(code.appearance == theme.appearance, "\(theme.name)")
+            }
+            for hex in [theme.link, theme.checkbox, theme.invisibles, theme.cursor].compactMap({ $0 }) {
+                _ = try luminance(hex)
+            }
+            guard let text = theme.text else { continue }
+            let ink = try luminance(text)
+            for page in [theme.background, theme.highlight, theme.selection].compactMap({ $0 }) {
+                let paper = try luminance(page)
+                let contrast = (max(ink, paper) + 0.05) / (min(ink, paper) + 0.05)
+                #expect(contrast >= 4, "\(theme.name): \(text) on \(page)")
+            }
+        }
+    }
+
     /// The code block's page comes from the code theme now, and Edit mode and
     /// Read mode have to land on the same one — two renderers reading one
     /// value is exactly the pair that drifts when nobody is looking.
