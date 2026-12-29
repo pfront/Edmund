@@ -511,6 +511,7 @@ class Document: NSDocument, HeadingNavigable {
         adoptPendingContent()
         if opensInReadMode {
             setViewMode(.reading)
+            showPageBeforeItLoads()
         } else if AppSettings.sourceMode {
             // Honor the persisted source-mode preference for the editing view.
             applySourceMode()
@@ -1023,7 +1024,8 @@ class Document: NSDocument, HeadingNavigable {
                     self.readView?.setTaskChecked(line: line, checked: checked,
                                                   markdown: self.editor.rawSource)
                 }
-                // The ONLY place the Edit→Read view swap happens: the editor
+                // The ONLY place the Edit→Read view swap happens (a document
+                // opening in Read has none: `showPageBeforeItLoads`): the editor
                 // stays on screen (and interactive) until the rendered
                 // document is actually ready, so there's never a blank gap.
                 // Set once, at creation — every later render (re-entry, live
@@ -1096,6 +1098,27 @@ class Document: NSDocument, HeadingNavigable {
         // The bar hides in Reading mode (a read-only editor has no formatting
         // commands) and returns on the way back — refresh on every mode change.
         refreshFormatBar()
+    }
+
+    /// For a document opening in Read mode: the empty page rather than the
+    /// editor until the first load. On a switch the editor stays up instead
+    /// (see `onLoadFinished`), but here nobody has seen it yet, and it showed
+    /// for a moment with its text elsewhere. A page on screen also paints as
+    /// soon as it loads; one unhidden then was blank for 80 ms more.
+    private func showPageBeforeItLoads() {
+        guard let read = readView, read.isHidden else { return }
+        read.isHidden = false
+        scrollView.isHidden = true
+        editor.isEditorPresentationActive = false
+        // Should WebKit never answer, the text is still there to read.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self, weak read] in
+            guard let self, let read, !read.hasFinishedLoad, self.editor.viewMode == .reading,
+                  self.editor.window != nil else { return }
+            Log.error("Read mode's first page did not load in 5 s; showing the editor")
+            read.isHidden = true
+            self.scrollView.isHidden = false
+            self.editor.isEditorPresentationActive = true
+        }
     }
 
     /// Reveals the editor's scroll view (hiding any read view) and repairs

@@ -32,6 +32,10 @@ public final class ReadModeWebView: WKWebView {
         super.init(frame: .zero, configuration: config)
         coordinator.owner = self
         navigationDelegate = coordinator
+        // Until a page paints, WebKit fills the view with white: a flash in
+        // dark mode when a document opens in Read. No public switch for it;
+        // `updateLayer` fills with the page's own color instead.
+        setValue(false, forKey: "drawsBackground")
         if #available(macOS 13.3, *) { isInspectable = true }
 
         // A rendering engine was enabled, installed, or removed (e.g. the
@@ -165,6 +169,9 @@ public final class ReadModeWebView: WKWebView {
     /// `readScrollPosition`.
     private var hasLoadedOnce = false
 
+    /// Whether a page has ever finished loading in this view.
+    public private(set) var hasFinishedLoad = false
+
     /// Renders `markdown` with the given theme; appearance is resolved from the
     /// view itself. `baseURL` is the document's directory (for resolving relative
     /// image paths to inline).
@@ -233,6 +240,7 @@ public final class ReadModeWebView: WKWebView {
         // visible in dark mode): the page background shows immediately instead
         // of the system default white.
         underPageBackgroundColor = HTMLTheme.backgroundColor(dark: dark)
+        needsDisplay = true
         // Same inputs as the page on screen: skip building the HTML at all —
         // ~0.75 s for a 1 MB document, paid on every Edit→Read entry just to
         // find it unchanged. Not for documents with images: local ones are
@@ -279,6 +287,11 @@ public final class ReadModeWebView: WKWebView {
         // and the changed appearance makes that a real rebuild.
         guard !isHidden || isRenderPending else { return }
         reloadHTML()
+    }
+
+    public override func updateLayer() {
+        super.updateLayer()   // clears it, as `drawsBackground` is off
+        layer?.backgroundColor = underPageBackgroundColor.cgColor
     }
 
     // MARK: - Web Inspector (⌥⌘I)
@@ -337,6 +350,7 @@ public final class ReadModeWebView: WKWebView {
     /// cache-hit path in `performLoad` (which has nothing to load, so there's
     /// no `didFinish` to forward from).
     private func applyPendingScrollRestoreAndNotify() {
+        hasFinishedLoad = true
         if let restore = pendingScrollRestore {
             pendingScrollRestore = nil
             setScrollPosition(line: restore.line, fraction: restore.fraction)

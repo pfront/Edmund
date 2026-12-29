@@ -49,6 +49,32 @@ struct OpenInReadModeTests {
         }
     }
 
+    /// The editor used to stay up until the page loaded, as on a switch from
+    /// Edit, and showed for a moment in a window opening in Read mode.
+    @Test("Opening in Read mode never shows the editor; switching to it does until the page loads")
+    func editorIsNotShownFirst() async throws {
+        func webView(_ doc: Document) -> ReadModeWebView? {
+            func find(_ view: NSView?) -> ReadModeWebView? {
+                view as? ReadModeWebView ?? view?.subviews.lazy.compactMap(find).first
+            }
+            return find(doc.windowControllers.first?.window?.contentView)
+        }
+        let doc = try with(readMode: true) { try open("# Title\n\nText\n") }
+        defer { doc.close() }
+        let scroll = try #require(doc.editor.enclosingScrollView)
+        let page = try #require(webView(doc))
+        #expect(scroll.isHidden && !page.isHidden && !page.hasFinishedLoad)
+        for _ in 0..<400 where !page.hasFinishedLoad { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(page.hasFinishedLoad && scroll.isHidden && !page.isHidden)
+        #expect(doc.windowControllers.first?.window?.firstResponder === page)
+
+        let edited = try with(readMode: false) { try open("# Title\n") }
+        defer { edited.close() }
+        edited.toggleViewMode(nil)
+        #expect(edited.editor.enclosingScrollView?.isHidden == false)
+        #expect(webView(edited)?.isHidden == true)
+    }
+
     @Test("New documents and empty files open for editing")
     func newAndEmpty() throws {
         try with(readMode: true) {

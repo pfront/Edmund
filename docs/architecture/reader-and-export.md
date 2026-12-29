@@ -191,6 +191,8 @@ Line-accurate in both directions:
   `readScrollPosition`'s completion, after the editor is positioned while
   still hidden. Re-renders (appearance flip, settings) self-capture and
   restore their scroll.
+  A document opening in Read shows the empty page from the start, in the
+  page's color (`Document.showPageBeforeItLoads`).
 
 Two gotchas this feature learned the hard way (owned by
 [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §8): capture any viewport anchor
