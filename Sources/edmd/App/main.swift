@@ -63,6 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         AppSettings.applyCodeSyntax()
         AppSettings.applyThemes()
         AppSettings.applyExtensionStates()
+        TitlebarDoubleClick.install()
 
         // Right-click ▸ Services entries (see Info.plist NSServices). Held
         // strongly — `NSApplication.servicesProvider` does not retain.

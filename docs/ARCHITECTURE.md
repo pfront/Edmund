@@ -1156,6 +1156,10 @@ Notable subsystems:
   background, and refresh its `cgColor` on
   `viewDidChangeEffectiveAppearance` — a colour snapshot won't follow the
   appearance by itself.
+- **macOS 27 drops double-clicks on most of the title bar**, in any AppKit
+  window with a toolbar: the title's container covers the empty space beside
+  the title, and its press recognizer blocks the window's double-click one.
+  `TitlebarDoubleClick` (installed at launch) turns it off for clicks there.
 - **An `NSPopUpButton`'s AX menu hides the currently-selected item.** AX
   enumeration reorders the menu so the selected item comes first *with a blank
   title*, and the trailing separator reads as a blank non-menu element — so a
