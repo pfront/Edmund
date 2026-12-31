@@ -1,4 +1,24 @@
 # Edmund
+
+> [!NOTE]
+> This is a personal fork of [I7T5/Edmund](https://github.com/I7T5/Edmund). For the official app, releases and support, go there. The rest of this README is the original, so its download links and Homebrew command install the original app, without the changes below.
+>
+> **What this fork adds**
+> - **Mermaid built in:** diagrams work without a download, also in the Quick Look preview
+> - **Read mode:** Find (⌘F), and an option to open documents in it
+> - **Minimap** beside the text
+> - **Inspector** on the left or right side
+> - **Themes:** Catppuccin, Gruvbox, Rosé Pine, Everforest, Nord and Tokyo Night
+> - **Fixes**, some of them proposed upstream: [pull requests](https://github.com/I7T5/Edmund/pulls?q=is%3Apr+author%3Apfront)
+>
+> **Install:** there are no ready-made builds. With Xcode installed:
+> ```sh
+> git clone -b feat/fork-features https://github.com/pfront/Edmund.git
+> cd Edmund && ./scripts/build-app.sh
+> cp -R build/Edmund.app /Applications/
+> ```
+> This build has no automatic updates. If you have the original app, move it to the Trash before copying this one.
+
 ![macOS Version Compatibility](https://img.shields.io/badge/platform-macOS%2014.0%2B-0064e1?style=flat-square&color=0064e1)
 ![GitHub License](https://img.shields.io/github/license/i7t5/edmund?style=flat-square&color=772678)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/i7t5/edmund/total?style=flat-square&color=ff6916)
