@@ -1044,6 +1044,7 @@ class Document: NSDocument, HeadingNavigable {
                     if !self.findController.hasFocus { self.editor.window?.makeFirstResponder(read) }
                     self.findController.pageDidLoad(read)
                     self.minimap.pageDidLoad(read)
+                    self.editor.offerFolderAccess(forImageSources: read.imageSources)
                 }
                 readView = v
                 return v
