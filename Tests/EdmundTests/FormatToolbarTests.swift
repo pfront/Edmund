@@ -685,12 +685,16 @@ private let appKitItems: Set<NSToolbarItem.Identifier> = [.space, .flexibleSpace
 // height of the *drawn* glyph, which is what the eye compares.
 
 /// Height in points of the ink in `image` (its drawn extent, not its layout box).
-@MainActor private func inkHeight(_ image: NSImage) -> Int {
-    let side = 64
-    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
+/// Drawn at 8x: at 1x a blurred edge alone is a whole point, and where the edges
+/// fall on the pixel grid decided the result.
+@MainActor private func inkHeight(_ image: NSImage) -> CGFloat {
+    let side = 64, scale = 8
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side * scale,
+                               pixelsHigh: side * scale,
                                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                isPlanar: false, colorSpaceName: .deviceRGB,
                                bytesPerRow: 0, bitsPerPixel: 0)!
+    rep.size = NSSize(width: side, height: side)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let size = image.size
@@ -700,15 +704,15 @@ private let appKitItems: Set<NSToolbarItem.Identifier> = [.space, .flexibleSpace
     NSGraphicsContext.restoreGraphicsState()
 
     var top: Int?, bottom: Int?
-    for y in 0..<side {
+    for y in 0..<side * scale {
         var inked = false
-        for x in 0..<side where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 {
+        for x in 0..<side * scale where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 {
             inked = true; break
         }
         if inked { if top == nil { top = y }; bottom = y }
     }
     guard let t = top, let b = bottom else { return 0 }
-    return b - t + 1
+    return CGFloat(b - t + 1) / CGFloat(scale)
 }
 
 /// The longer side of the ink in `image` — what the eye compares across a row of
