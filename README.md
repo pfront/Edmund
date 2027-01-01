@@ -9,6 +9,7 @@
 > - **Minimap** beside the text
 > - **Inspector** on the left or right side
 > - **Themes:** Catppuccin, Gruvbox, Rosé Pine, Everforest, Nord and Tokyo Night
+> - **Speed:** Read mode opens and refreshes faster in documents with hundreds of images
 > - **Fixes**, some of them proposed upstream: [pull requests](https://github.com/I7T5/Edmund/pulls?q=is%3Apr+author%3Apfront)
 >
 > **Install:** there are no ready-made builds. With Xcode installed:
