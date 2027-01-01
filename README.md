@@ -6,6 +6,7 @@
 > **What this fork adds**
 > - **Mermaid built in:** diagrams work without a download, also in the Quick Look preview
 > - **Read mode:** Find (⌘F), and an option to open documents in it
+> - **Links to files:** pictures, PDFs and other files open in Quick Look, and Read mode has Show in Finder
 > - **Minimap** beside the text
 > - **Inspector** on the left or right side
 > - **Themes:** Catppuccin, Gruvbox, Rosé Pine, Everforest, Nord and Tokyo Night

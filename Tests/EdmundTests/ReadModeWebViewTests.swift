@@ -161,6 +161,40 @@ struct ReadModeWebViewTests {
         #expect(!isConnected())
     }
 
+    @Test("Show in Finder is offered for links to files only", arguments: [
+        ("x-edmund-link:%2E%2E%2Fa%2Epng", "../a.png"), ("x-edmund-wiki:Note%23Heading", "Note#Heading"),
+        ("x-edmund-wiki:%23Heading", nil), ("about:blank#section", nil),
+        ("https://example.invalid/a.png", nil), ("x-edmund-copy:YWJj", nil), ("x-edmund-task:1", nil),
+    ] as [(String, String?)])
+    func revealAction(link: String, target: String?) throws {
+        #expect(ReadModeWebView.revealAction(for: try #require(URL(string: link)))?.target == target)
+    }
+
+    @Test("Copy Link gives the destination in the document, never a private URL", arguments: [
+        ("x-edmund-link:%2E%2E%2Fa%2520b%2Epng", "../a%20b.png"), ("x-edmund-wiki:Note%23Heading", "Note#Heading"),
+        ("about:blank#%C5%BB%C3%B3%C5%82w", "#\u{17B}\u{F3}\u{142}w"), ("about:blank#a%20b", "#a%20b"),
+        ("https://example.invalid/a#b", nil), ("mailto:a@example.invalid", nil),
+    ] as [(String, String?)])
+    func copiedLink(link: String, text: String?) throws {
+        #expect(ReadModeWebView.copiedLink(for: try #require(URL(string: link))) == text)
+    }
+
+    @Test("The link menu drops WebKit's dead items and holds Show in Finder until the link is known")
+    func linkMenu() throws {
+        let webView = ReadModeWebView()
+        let menu = NSMenu()
+        for name in ["OpenLink", "OpenLinkInNewWindow", "DownloadLinkedFile", "CopyLink"] {
+            let item = menu.addItem(withTitle: name, action: nil, keyEquivalent: "")
+            item.identifier = NSUserInterfaceItemIdentifier("WKMenuItemIdentifier" + name)
+        }
+        let click = try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        webView.willOpenMenu(menu, with: click)
+        #expect(menu.items.map(\.title) == ["OpenLink", "Show in Finder", "CopyLink", "", "Inspect Element"])
+        #expect(menu.items[1].isHidden)
+    }
+
     @Test("scroll position string parser")
     func parseScrollPosition() {
         let parsed = ReadModeWebView.parseScrollPosition("42,0.5")
