@@ -53,6 +53,7 @@ struct SelfContainedMarkdownTests {
         (#"![**żółć 👩‍👩‍👧 a.png**](a.png 'a.png')"#, #"![**żółć 👩‍👩‍👧 a.png**](URI 'a.png')"#),
         (#"![](<a.png> "a.png")"#, #"![](<URI> "a.png")"#),
         ("> ![x](\n> a.png \"a.png\")", "> ![x](\n> URI \"a.png\")"),
+        ("> ![one\ntwo](a.png \"a.png\")", "> ![one\ntwo](URI \"a.png\")"),
     ])
     func onlyTheDestinationIsReplaced(markdown: String, expected: String) throws {
         let dir = try makeTempDir()

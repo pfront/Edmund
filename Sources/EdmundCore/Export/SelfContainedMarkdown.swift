@@ -54,13 +54,17 @@ public enum SelfContainedMarkdown {
                 // only what directly follows the `](` closing the alt text. If
                 // the parsed destination isn't there verbatim (unusual
                 // escapes), skip rather than guess.
-                let afterAlt = NSRange(location: image.altEnd,
-                                       length: (token as NSString).length - image.altEnd)
-                guard let searchRange = Range(afterAlt, in: token),
-                      let open = token.range(of: "](", range: searchRange),
-                      let r = token.range(of: image.destination, range: open.upperBound..<token.endIndex),
-                      token[open.upperBound..<r.lowerBound].allSatisfy({ $0.isWhitespace || $0 == "<" || $0 == ">" })
-                else { continue }
+                let candidates = token.ranges(of: "](").compactMap { open -> Range<String.Index>? in
+                    guard let r = token.range(of: image.destination, range: open.upperBound..<token.endIndex),
+                          token[open.upperBound..<r.lowerBound].allSatisfy({ $0.isWhitespace || $0 == "<" || $0 == ">" })
+                    else { return nil }
+                    return r
+                }
+                // `altEnd` can overshoot when a quoted alt text continues on a
+                // line without `>`; the last match is the destination then.
+                guard let r = candidates.first(where: {
+                    NSRange($0, in: token).location >= image.altEnd
+                }) ?? candidates.last else { continue }
                 let destRange = NSRange(r, in: token)
                 edits.append((NSRange(location: base + image.tokenRange.location + destRange.location,
                                       length: destRange.length), uri))
